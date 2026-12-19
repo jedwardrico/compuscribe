@@ -33,11 +33,15 @@ void BleKeyboard::forgetBonds() {
 
 void BleKeyboard::onResult(const NimBLEAdvertisedDevice *dev) {
   if (haveTarget_ || connected_) return;
-  if (!dev->isAdvertisingService(NimBLEUUID(UUID_HID_SERVICE))) return;
-  bool nameMatch = nameFilter_.length() == 0 ||
-                   String(dev->getName().c_str()).indexOf(nameFilter_) >= 0;
+  // A bonded keyboard reconnecting often advertises without the HID service UUID
+  // or a name, so a bonded address is accepted on its own.
   bool bonded = NimBLEDevice::isBonded(dev->getAddress());
-  if (!nameMatch && !bonded) return;
+  if (!bonded) {
+    if (!dev->isAdvertisingService(NimBLEUUID(UUID_HID_SERVICE))) return;
+    bool nameMatch = nameFilter_.length() == 0 ||
+                     String(dev->getName().c_str()).indexOf(nameFilter_) >= 0;
+    if (!nameMatch) return;
+  }
   Serial.printf("BLE: found %s (%s)%s\n", dev->getName().c_str(),
                 dev->getAddress().toString().c_str(), bonded ? " [bonded]" : "");
   target_ = dev->getAddress();
