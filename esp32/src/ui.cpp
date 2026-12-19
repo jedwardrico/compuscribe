@@ -168,7 +168,7 @@ static void fillDisc(uint8_t *f, int cx, int cy, int r, bool black) {
 static void fillBough(uint8_t *f, int cx, int top, int bottom, int half, float phase, bool black,
                       int grow) {
   const float PI_F = 3.14159265f;
-  for (int y = top - grow; y <= bottom + 22 + grow; y++) {
+  for (int y = top - grow; y <= bottom + 10 + grow; y++) {
     float t = (float)(y - top) / (float)(bottom - top);
     if (t < 0) t = 0;
     float tt = t > 1 ? 1.0f : t;
@@ -178,12 +178,34 @@ static void fillBough(uint8_t *f, int cx, int top, int bottom, int half, float p
     for (int x = -half - grow; x <= half + grow; x++) {
       float ax = fabsf((float)x);
       float u = ax / (float)half;
-      float scallop = fabsf(sinf(ax * PI_F / 38.0f + phase)) * (14.0f - 6.0f * u);
-      float lower = bottom + scallop - 10.0f * u * u;  // tips curl up at the outer ends
+      float scallop = fabsf(sinf(ax * PI_F / 30.0f + phase)) * (6.0f - 2.0f * u);
+      float lower = bottom + scallop - 4.0f * u * u;  // tips curl up at the outer ends
       if (y > lower + grow) continue;
       if (ax <= edge + grow) setPixel(f, cx + x, y, black);
     }
   }
+}
+
+// A boxy present with a ribbon and bow. `dark` boxes are solid with a white ribbon,
+// light ones are outlined with a black ribbon. A white halo keeps it clear of the tree.
+static void drawPresent(uint8_t *f, int x0, int y0, int x1, int y1, bool dark) {
+  fillRect(f, x0 - 4, y0 - 4, x1 + 4, y1 + 2, false);  // halo
+  fillDisc(f, (x0 + x1) / 2 - 9, y0 - 8, 11, false);   // halos for the bow
+  fillDisc(f, (x0 + x1) / 2 + 9, y0 - 8, 11, false);
+  fillRect(f, x0, y0, x1, y1, true);
+  if (!dark) fillRect(f, x0 + 3, y0 + 3, x1 - 3, y1 - 3, false);
+  bool rib = !dark;  // ribbon colour: black on light boxes, white on dark ones
+  int mx = (x0 + x1) / 2;
+  fillRect(f, mx - 3, y0, mx + 3, y1, rib);                          // vertical ribbon
+  int my = y0 + (y1 - y0) / 3;
+  fillRect(f, x0, my - 3, x1, my + 3, rib);                          // horizontal band
+  if (dark) fillRect(f, x0, y0, x1, y0 + 2, true);                   // keep the lid edge solid
+  // bow: two loops and a knot above the lid
+  for (int s = -1; s <= 1; s += 2) {
+    fillDisc(f, mx + s * 9, y0 - 8, 8, true);
+    fillDisc(f, mx + s * 9, y0 - 8, 3, false);
+  }
+  fillDisc(f, mx, y0 - 4, 5, true);
 }
 
 void renderSplash(uint8_t *f, const char *line) {
@@ -211,6 +233,11 @@ void renderSplash(uint8_t *f, const char *line) {
     fillBough(f, cx, t.top, t.bottom, t.half, t.phase, false, 5);
     fillBough(f, cx, t.top, t.bottom, t.half, t.phase, true, 0);
   }
+  // presents under the tree
+  drawPresent(f, cx - 170, 438, cx - 90, 488, false);
+  drawPresent(f, cx - 82, 458, cx - 40, 488, true);
+  drawPresent(f, cx + 40, 436, cx + 118, 488, true);
+  drawPresent(f, cx + 128, 456, cx + 176, 488, false);
   // ground: a gently curved drift of snow
   for (int x = -260; x <= 260; x++) {
     int y = 486 + (int)(8.0f * (float)(x * x) / (260.0f * 260.0f));
@@ -218,7 +245,7 @@ void renderSplash(uint8_t *f, const char *line) {
   }
   // ornaments (white discs with a black centre), tucked inside the boughs
   static const int orn[][2] = {{-20, 130}, {28, 190}, {-60, 262}, {45, 318}, {-100, 345},
-                               {-20, 335}, {105, 395}, {-140, 405}, {-30, 415}, {60, 425}};
+                               {-20, 335}, {105, 395}, {-140, 405}, {-30, 400}, {70, 375}};
   for (const auto &o : orn) {
     fillDisc(f, cx + o[0], o[1], 9, false);
     fillDisc(f, cx + o[0], o[1], 3, true);
