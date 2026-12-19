@@ -43,14 +43,14 @@ In short:
    drive the display:
 
    ```bash
-   cd piquill/pi/src
+   cd compuscribe/pi/src
    sudo python main.py
    ```
 
 5. To start on boot, add this line with `crontab -e`:
 
    ```
-   @reboot cd piquill/pi/src/ && sudo python main.py &
+   @reboot cd compuscribe/pi/src/ && sudo python main.py &
    ```
 
 ## Using it
