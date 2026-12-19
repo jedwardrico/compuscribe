@@ -1,4 +1,4 @@
-// PiQuill ESP32: BLE keyboard -> editor -> e-paper, with saving, formatting and
+// Nibwell ESP32: BLE keyboard -> editor -> e-paper, with saving, formatting and
 // the status panel. Untested on hardware. Build with `pio run -e typing`.
 #include <Arduino.h>
 #include <driver/gpio.h>
@@ -131,7 +131,7 @@ static Redraw checkBattery() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("PiQuill ESP32 typing app");
+  Serial.println("Nibwell ESP32 typing app");
 
   pinMode(POWER_BUTTON_PIN, INPUT);  // external 10 k pull-up to 3V3
   checkWakeHold();
@@ -200,8 +200,8 @@ void loop() {
   for (const KeyEvent &e : events) r = maxRedraw(r, editor.onKey(e));
   r = maxRedraw(r, editor.tick());
 
-  if (editor.powerDownRequested()) powerDown("PiQuill Powered down");
-  if (button.update(buttonDown(), millis()) == ButtonEvent::LongPress) powerDown("PiQuill Powered down");
+  if (editor.powerDownRequested()) powerDown("Nibwell Powered down");
+  if (button.update(buttonDown(), millis()) == ButtonEvent::LongPress) powerDown("Nibwell Powered down");
 
   if (millis() - lastBatteryPoll > BATTERY_POLL_MS) {
     lastBatteryPoll = millis();
