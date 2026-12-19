@@ -1,5 +1,5 @@
 import os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pi', 'src'))
 import textfmt
 for line in sys.stdin:
     s = bytes.fromhex(line.strip()).decode('latin-1')

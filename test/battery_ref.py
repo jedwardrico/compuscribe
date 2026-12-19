@@ -1,5 +1,5 @@
 import os, statistics, sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pi', 'src'))
 import battery
 samples = []
 for line in sys.stdin:

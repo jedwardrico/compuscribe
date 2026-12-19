@@ -1,6 +1,6 @@
 """Reference: the typing logic from src/main.py, using the Pi's own textfmt."""
 import math, os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'src'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'pi', 'src'))
 import textfmt
 COLS = 52; LINES_ON_SCREEN = 14
 lines = []; inp = ""; cur = 0

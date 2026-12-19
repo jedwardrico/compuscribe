@@ -28,6 +28,13 @@ int main() {
   Settings e = parseSettings("wifi_ssid=a\nwifi_ssid=b");
   CHECK(e.wifiSsid == "b");
 
+  // cloud settings: needs Wi-Fi as well as a URL
+  Settings f = parseSettings("wifi_ssid=n\ncloud_url=https://x.example/dav/CompuScribe\ncloud_user=me\nCLOUD_PASSWORD=\"a b=c\"\n");
+  CHECK(f.cloudUrl == "https://x.example/dav/CompuScribe" && f.cloudUser == "me" && f.cloudPassword == "a b=c");
+  CHECK(f.hasCloud());
+  CHECK(!parseSettings("cloud_url=https://x.example/").hasCloud());
+  CHECK(!parseSettings("wifi_ssid=n").hasCloud());
+
   if (fails) { printf("%d failure(s)\n", fails); return 1; }
   printf("settings: OK\n");
   return 0;

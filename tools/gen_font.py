@@ -16,7 +16,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TTF = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', '..', 'src', 'Courier Prime.ttf')
+TTF = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'pi', 'src', 'Courier Prime.ttf')
 OUT = os.path.join(HERE, '..', 'src', 'fonts.cpp')
 SIZES = [18, 20, 26, 28, 32]
 

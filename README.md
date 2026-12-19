@@ -1,151 +1,148 @@
-# CompuScribe
+# CompuScribe (work in progress)
 
-A distraction-free e-ink typewriter. A Raspberry Pi Zero 2 W drives a 5.76" e-paper
-display and reads a regular USB (or Bluetooth) keyboard. There is no desktop, no
-browser and no notifications: you turn it on and type.
+A distraction-free e-ink typewriter built around an Unexpected Maker
+**FeatherS3[D] (ESP32-S3 Feather)**, a 5.76" e-paper display and a Bluetooth
+keyboard. There is no desktop, no browser and no notifications: you turn it on and type.
 
-The whole program is a small Python application in `src/`.
+This is the main version of the project. The original version, a Raspberry Pi Zero 2 W
+running a small Python program, is in [`pi/`](pi/README.md). It is kept working, and
+the two are independent: nothing in `pi/` is used by the firmware (only the tests and
+the font generator read it for reference).
 
-CompuScribe began as a fork of [ZeroWriter](https://github.com/zerowriter/zerowriter1) and has since diverged from it.
+**Status:** running on hardware. The firmware has the same features as the Pi
+version (typing, bold/italic/underline, page scrolling, status panel with battery,
+save / rename / open / new / delete) and cloud backup to Dropbox, Google Drive or WebDAV (Ctrl+E;
+see [docs/CLOUD_BACKUP.md](docs/CLOUD_BACKUP.md)). Cloud backup is written but not yet
+compiled or tried on the board, and has never been run against the real services.
+
+Confirmed on the board: the display (test pattern and the typing app), BLE keyboard
+pairing, typing and reconnecting after sleep, the power button (tap to wake, hold
+2 s or Ctrl+Esc to power down), and the Wi-Fi clock check at boot. Not yet checked
+on the board: saving, reopening, renaming and deleting files, bold/italic/underline,
+page scrolling, and the battery percentage and low-battery shutdown. Everything that
+does not touch hardware is also checked on a PC against the Python code (see Tests).
+
+## Why a separate device
+
+The Pi version (`pi/`) is Python on Linux. None of that carries over to a microcontroller,
+so this is a fresh firmware project that happens to drive the same panel. The goals:
+
+- Hours-to-weeks battery life (deep sleep between sessions)
+- Goal: a second or two from a button press to typing (not measured yet)
+- Fewer parts (the Feather has its own LiPo charger and fuel gauge)
 
 ## Hardware
 
-- Raspberry Pi Zero 2 W (an original Zero is too slow) and a microSD card
-- Good Display **GDEH0576T81** 5.76" e-paper panel (920x680, SSD2677 controller)
-- Good Display **DESPI-C02** adapter board (DIP switch P3 set to **2.2**)
-- Any USB keyboard, plus a USB OTG adapter or cable for the Pi's data port
-- Power: a USB power supply or any power bank, or an 18650 cell with a protected TP4056 USB-C charger module and a Pololu U3V40F5 5 V boost regulator
-- Optional: a MAX17048 fuel gauge (shows the battery percentage) and a Pololu push-button power switch (item 2808) with one two-pole push button for safe on/off; see [docs/WIRING.md](docs/WIRING.md)
+- Unexpected Maker FeatherS3[D] (16 MB flash, 8 MB PSRAM)
+- Good Display GDEH0576T81 panel + DESPI-C02 adapter (DIP switch P3 = 2.2), same as the Pi build
+- Keychron B1 Pro keyboard over Bluetooth LE (seen in a BLE scan; USB host with a
+  5 V boost converter is the fallback)
+- LiPo cell on the Feather's JST connector
 
-The GDEH0576T81 is the only panel this code supports. Pin connections and board
-settings are in [docs/WIRING.md](docs/WIRING.md).
+Wiring and open questions: [docs/WIRING.md](docs/WIRING.md).
 
-## Setup
+## Firmware plan
 
-In short:
+- Toolchain: PlatformIO with the Arduino-ESP32 framework on the pioarduino
+  platform (`platformio.ini`).
+  CircuitPython is not used: the display driver and the BLE/USB keyboard code
+  are more practical in C++, and Arduino-ESP32 has NimBLE and USB host support.
+- Display driver: port of `pi/src/waveshare_epd/epd5in76.py` (itself a port of Good
+  Display's Arduino demo) to C++ on the ESP32 SPI peripheral.
+- Rendering: 920x680 1-bit framebuffer (~78 KB) in PSRAM or internal RAM, bitmap
+  font instead of PIL/TrueType.
+- Input: BLE HID keyboard (NimBLE client, bonded once), with a US layout first.
+  USB host HID is the fallback.
+- Storage: LittleFS on the 8 MB flash.
 
-1. Flash Raspberry Pi OS Lite (Bookworm) with the Raspberry Pi Imager. Set wifi, a
-   hostname and a user, and enable SSH.
-2. Enable SPI (`dtparam=spi=on` in `config.txt`, or via `sudo raspi-config`).
-3. Install the dependencies:
+Rough order of work:
 
-   ```bash
-   sudo apt update
-   sudo apt install python3-pip python3-spidev python3-rpi.gpio python3-pil python3-numpy python3-smbus git
-   sudo pip3 install keyboard --break-system-packages
-   ```
+1. ~~Blink / serial "hello" to confirm the toolchain and board~~ (replaced by the display test)
+2. Display driver: init, full refresh, partial refresh (`epd5in76`; works on the board)
+3. BLE keyboard client (`ble_keyboard`, `hid_keys`; works with the Keychron B1 Pro,
+   including reconnecting after sleep)
+4. Text, formatting and drawing (`text_buffer`, `textfmt`, `gfx`, bitmap fonts from
+   `tools/gen_font.py`)
+5. Editor, saving and loading (`editor`, `doc_store`, `storage_littlefs` on the
+   flash), status panel (`ui`) and battery gauge (`battery`)
+6. Optional: Wi-Fi time sync, cloud backup (Dropbox, Google Drive, WebDAV; Ctrl+E)
 
-4. Clone this repo and run it from `src/`. It needs root to read the keyboard and
-   drive the display:
+## Keys
 
-   ```bash
-   cd piquill/src
-   sudo python main.py
-   ```
+Same as the Pi version. Typing, Enter (ends a line and saves), Backspace;
+**Up/Left** scroll back a page, **Down/Right** forward (the Pi's arrow keys scroll
+pages, they do not move a cursor); **Ctrl+B/I/U** bold, italic, underline;
+**Ctrl+S** save (asks for a name the first time), **Ctrl+R** rename, **Ctrl+O** open
+(Up/Down choose, Shift = a page, Enter open, Delete then y/n, Esc cancel),
+**Ctrl+N** new file, **Ctrl+E** back up saved files to the cloud (Dropbox, Google Drive or WebDAV, see
+[docs/CLOUD_BACKUP.md](docs/CLOUD_BACKUP.md)), **Ctrl+Esc** power down (save, show a message, deep sleep;
+press RESET to start again). Documents are Markdown files in `/documents` on the
+board's flash. The board has no battery-backed clock, so it sets the time over
+Wi-Fi at boot (see Settings); until then file dates are blank. "Most recent first"
+uses `/recent.txt`, not file times.
 
-5. To start on boot, add this line with `crontab -e`:
+## Settings (Wi-Fi time sync)
 
-   ```
-   @reboot cd piquill/src/ && sudo python main.py &
-   ```
-
-## Using it
-
-Type as you would on any keyboard. The text area shows the last 14 lines, with the
-line you are typing at the bottom. Under it, a status panel shows a page progress
-bar, session time, word count, character count and the current file name.
-
-| Keys | Action |
-|------|--------|
-| Ctrl+S | Save. The first time it asks for a file name (Enter confirms, Esc cancels). Pressing Enter at the end of a line also autosaves a named file. |
-| Ctrl+R | Rename the file / save as |
-| Ctrl+O | Open a saved file. Up/Down chooses (Shift+Up/Down moves a page), Enter opens, Del then `y` deletes, Esc cancels. Each file shows its date and word count. |
-| Ctrl+N | Save the current file and start a new one |
-| Ctrl+E | Back up saved files to the cloud (see below) |
-| Ctrl+B / Ctrl+I / Ctrl+U | Toggle bold / italic / underline for what you type next |
-| Arrow keys | Scroll back through earlier pages |
-| Tab | Insert two spaces |
-| Ctrl+Esc | Save and power down the Pi |
-| Power button | Press to turn on. Press again to shut down (saves first), then power is cut completely |
-
-If a MAX17048 is connected, the bottom right of the status panel shows the battery
-percentage (`Bat 87%`, with a `+` while charging). Below 15% it reads `LOW`. At 5% or
-less, while not charging, CompuScribe saves your work and powers off before the battery
-runs out. With no gauge connected, nothing is shown and nothing changes. The
-percentage is refreshed with the rest of the panel, not on its own timer.
-
-Your work in progress is cached in `src/data/cache.txt` and restored the next time
-the program starts, so nothing is lost if the power is pulled.
-
-## Files
-
-Documents are saved in `src/data/documents/` as Markdown (`.md`). Bold, italic and
-underline are stored as `**bold**`, `*italic*` and `<u>underline</u>`, so any other
-editor can open them. Style markers are not counted in the word and character totals.
-
-Only one font (Courier Prime) is installed, so bold, italic and underline are drawn
-synthetically.
-
-To copy files to another computer, use `scp`/SFTP over SSH, or install Samba on the Pi.
-
-## Cloud backup
-
-Ctrl+E uploads new and changed documents with [rclone](https://rclone.org), so it
-works with Google Drive, Dropbox, OneDrive, Nextcloud and more. It is a one-way copy
-that never deletes anything. It needs one-time setup over SSH, described in
-[docs/CLOUD_BACKUP.md](docs/CLOUD_BACKUP.md).
-
-## Bluetooth keyboards
-
-1. Run `sudo bluetoothctl`
-2. Run `agent on`, then `default-agent`
-3. Run `scan on` and put the keyboard in pairing mode
-4. When it appears, run `scan off`, then `pair AA:BB:CC:DD:EE:FF` with its address
-5. Reboot the Pi if the keyboard is not picked up
-
-## Keyboard layout
-
-`src/keymaps.py` maps unshifted keys to their shifted characters. Edit it if your
-keyboard produces the wrong symbols.
-
-## Tuning the display
-
-E-paper refreshes slowly, so typing only redraws the bottom strip of the screen and
-occasionally does a full refresh to clear ghosting. These environment variables
-adjust that when starting `main.py`:
-
-| Variable | Default | Meaning |
-|----------|---------|---------|
-| `ZW_STRIP_ROWS` | 240 | Rows redrawn while typing. Lower is faster but fainter, 0 redraws the whole screen. |
-| `ZW_STRIP_REPEAT` | 1 | Repeat each strip update for more contrast |
-| `ZW_FULL_REFRESH_AFTER` | 60 | Partial updates before a full-screen refresh |
-| `ZW_TIMING` | off | Set to `1` to print how long each update takes |
-| `ZW_BATTERY_WARN` | 15 | Percent at or below which the panel shows `LOW` |
-| `ZW_BATTERY_SHUTDOWN` | 5 | Percent at or below which CompuScribe saves and powers off (not while charging) |
-| `ZW_BATTERY_POLL` | 30 | Seconds between battery readings |
-| `ZW_BATTERY_BUS` | 1 | I2C bus number |
-| `ZW_CLOUD_REMOTE` | unset | rclone destination for backups, e.g. `gdrive:CompuScribe` |
-| `ZW_CLOUD_TIMEOUT` | 120 | Seconds before a backup is given up on |
-
-Panel orientation and the SPI clock live in `src/waveshare_epd/epd5in76.py`; see
-[docs/WIRING.md](docs/WIRING.md) for details.
-
-## Project layout
+Copy `config.example.txt` to `data/config.txt`, fill in your network name, password
+and timezone (a POSIX TZ string; examples are in the file), and put it on the board:
 
 ```
-src/main.py             application: key handling, rendering, files
-src/textfmt.py          bold/italic/underline handling
-src/cloud.py            rclone backup
-src/battery.py          MAX17048 battery gauge
-src/keymaps.py          shift key map
-src/waveshare_epd/      display driver
-docs/                   wiring, cloud backup
+pio run -e typing -t uploadfs
 ```
+
+At boot the typing app joins that network for a few seconds (up to ~15), sets the
+clock from the internet (NTP), and switches Wi-Fi off before Bluetooth starts. The same
+file holds the optional cloud backup settings (see `config.example.txt`). With
+the clock set, the file browser shows each file's date and unsaved text is archived
+under a date-and-time name. With no config, no network or no internet it just carries
+on with the clock unset. `data/config.txt` is git-ignored so the password is not
+committed; it is stored as plain text on the board's flash.
+
+**`uploadfs` replaces the whole file system and erases saved documents**, so do it
+before you start writing, or copy your documents off first. Files saved before the
+clock was set keep no date.
+
+## Tests
+
+`test/run_tests.sh` runs on a PC (needs g++, python3 and Pillow; no ESP32). Where
+the Python code from `pi/src/` exists, the C++ is compared against it directly:
+
+- text buffer wrapping, including style markers, over thousands of random keystrokes
+- `textfmt` and Markdown conversion on thousands of random strings
+- file-name cleaning, the battery gauge arithmetic (including its rounding), and the
+  settings-file parser
+- which documents the cloud backup uploads (against a fake uploader), and the Dropbox,
+  Google Drive and WebDAV request sequences (against a fake server)
+
+The editor (save, rename, open, new, delete, prompts, page scrolling) is checked with
+scripted sessions on a real folder, and the HID key decoder (shift, caps lock,
+rollover, key repeat) with hand-written cases. `test/render_demo.cpp` draws sample
+screens to image files for a visual check. Not covered, because it needs the
+hardware: the display driver on the panel, BLE, LittleFS, the I2C gauge, Wi-Fi/NTP and
+the real HTTPS requests to Dropbox, Google and WebDAV servers.
+
+## Building
+
+```
+pio run -e display_test -t upload   # test pattern, no BLE needed
+pio run -e typing -t upload         # BLE keyboard -> text on the panel
+```
+
+First flash: hold BOOT, tap RESET, release BOOT, then upload. Watch the serial
+monitor (`pio device monitor`): the typing app prints each BLE step, including the
+HID characteristics it finds and any report sizes it ignores. Put the keyboard in
+pairing mode the first time; after that the bond is remembered.
+
+## Not planned (for now)
+
+Classic Bluetooth keyboards (the S3 is BLE only), and rclone (the board talks to
+Dropbox, Google Drive and WebDAV directly instead).
 
 ## Credits and license
 
-Inspired by the [penkesu computer](https://penkesu.computer/). The display driver is
-adapted from Good Display's and Waveshare's example code, and remains theirs. The
-rest is released under the [license](LICENSE) in this repo.
+CompuScribe began as a fork of [ZeroWriter](https://github.com/zerowriter/zerowriter1)
+and has since diverged from it. Inspired by the [penkesu computer](https://penkesu.computer/).
+The display driver is adapted from Good Display's and Waveshare's example code, and
+remains theirs. The rest is released under the [license](LICENSE) in this repo.
 
 Use this at your own risk. A wrong wiring or driver setting can damage a display.

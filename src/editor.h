@@ -9,6 +9,7 @@
 //   Ctrl+S        save (asks for a name the first time)
 //   Ctrl+R        rename / save as        Ctrl+O  open a saved file
 //   Ctrl+N        new file                Ctrl+Esc  power down
+//   Ctrl+E        back up saved files to the cloud (the app does the upload)
 // In the file browser: Up/Down choose (Shift = a page), Enter open, Delete
 // delete (then y/n), Esc cancel.
 #pragma once
@@ -64,6 +65,12 @@ class Editor {
   // The one-shot message ("[Saved]") to draw once; cleared by this call.
   std::string takeConsole() { std::string m = console_; console_.clear(); return m; }
   bool powerDownRequested() const { return powerDown_; }
+  // True once after Ctrl+E: the app should run the cloud backup. The open document
+  // has already been saved, and "[Syncing]" is queued as the message.
+  bool takeBackupRequest() { bool r = backup_; backup_ = false; return r; }
+  // Show a one-shot message (e.g. the backup result) at the next redraw; it clears
+  // itself a second later.
+  void showMessage(const std::string &msg) { console_ = msg; armMessageClear(); }
 
  private:
   Redraw editKey(const KeyEvent &e);
@@ -92,6 +99,7 @@ class Editor {
   uint32_t clearAtMs_ = 0;
   bool clearArmed_ = false;
   bool powerDown_ = false;
+  bool backup_ = false;
   // prompt
   bool promptRename_ = false;
   std::string promptLabel_, promptText_;

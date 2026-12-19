@@ -51,6 +51,17 @@ int main() {
   CHECK_EQ(rd(fs, "/documents/My Doc_.md"), "hello world\nsecond\n");
   CHECK_EQ(rd(fs, "/current_doc.txt"), "My Doc_");
 
+  // Ctrl+E saves the open document and asks the app to run the backup
+  typeStr(ed, "unsaved tail");
+  CHECK(!ed.takeBackupRequest());
+  CHECK(ctrl(ed, 'e') == Redraw::Display);
+  CHECK_EQ(ed.takeConsole(), "[Syncing]");
+  CHECK(ed.takeBackupRequest() && !ed.takeBackupRequest());
+  CHECK_EQ(rd(fs, "/documents/My Doc_.md"), "hello world\nsecondunsaved tail\n");
+  ed.showMessage("[Synced]");
+  CHECK_EQ(ed.takeConsole(), "[Synced]");
+  for (int i = 0; i < 12; i++) press(ed, KeyType::Backspace);
+
   // formatting is stored as Markdown
   ctrl(ed, 'b'); typeStr(ed, " bold"); ctrl(ed, 'b'); typeStr(ed, " x"); ctrl(ed, 'i'); typeStr(ed, "it");
   press(ed, KeyType::Enter);
