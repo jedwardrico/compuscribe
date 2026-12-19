@@ -30,8 +30,8 @@ static const uint32_t RELEASE_WAIT_MS = 10000;   // max wait for the button to b
 static EPD5in76 epd(EPD_CS_PIN, EPD_DC_PIN, EPD_RST_PIN, EPD_BUSY_PIN);
 static BleKeyboard ble;
 static KeyDecoder decoder;
-static LittleFsStorage fs;
-static DocStore docs(fs);
+static LittleFsStorage storage;
+static DocStore docs(storage);
 static Editor editor(docs, [] { return (uint32_t)millis(); });
 static Battery battery;
 static PowerButton button;
@@ -143,7 +143,7 @@ void setup() {
     Serial.println("Could not allocate frame buffers");
     while (true) delay(1000);
   }
-  if (!fs.begin()) Serial.println("Could not start the file system: nothing will be saved");
+  if (!storage.begin()) Serial.println("Could not start the file system: nothing will be saved");
 
   // Timezone, and the clock over Wi-Fi if it is not set yet. The clock survives
   // deep sleep, so after a button wake this returns at once; the Wi-Fi join (up
@@ -151,7 +151,7 @@ void setup() {
   // they share the radio.
   std::string cfg;
   Settings settings;
-  if (fs.readFile("/config.txt", cfg)) settings = parseSettings(cfg);
+  if (storage.readFile("/config.txt", cfg)) settings = parseSettings(cfg);
   else Serial.println("No /config.txt: clock will not be set (see config.example.txt)");
   syncTime(settings);
 
