@@ -213,8 +213,8 @@ void renderSplash(uint8_t *f, const char *line) {
   const int cx = SCREEN_W / 2;
   // star on top: a four-point sparkle
   const int starY = 50;
-  for (int i = 0; i <= 26; i++) {
-    int w = (26 - i) / 4;
+  for (int i = 0; i <= 28; i++) {
+    int w = (28 - i) * 2 / 5;
     fillRect(f, cx - w, starY - i, cx + w, starY - i, true);
     fillRect(f, cx - w, starY + i, cx + w, starY + i, true);
     fillRect(f, cx - i, starY - w, cx - i, starY + w, true);
