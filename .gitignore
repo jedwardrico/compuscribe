@@ -1,8 +1,13 @@
+# local settings with the Wi-Fi password and cloud credentials
+data/config.txt
+# PlatformIO build output
+.pio/
 __pycache__/
 *.pyc
 .DS_Store
 ._*
-src/data/
+# the Pi version's runtime data (documents, cache, logs)
+pi/src/data/
 *.egg
 *.egg-info/
 build/
