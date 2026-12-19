@@ -26,9 +26,33 @@ Settings parseSettings(const std::string &text) {
     if (key == "wifi_ssid") st.wifiSsid = val;
     else if (key == "wifi_password") st.wifiPassword = val;
     else if (key == "timezone") st.timezone = val.empty() ? "UTC0" : val;
+    else if (key == "cloud_provider") st.cloudProvider = val;
+    else if (key == "cloud_folder") st.cloudFolder = val.empty() ? "PiQuill" : val;
+    else if (key == "cloud_client_id") st.cloudClientId = val;
+    else if (key == "cloud_client_secret") st.cloudClientSecret = val;
+    else if (key == "cloud_refresh_token") st.cloudRefreshToken = val;
     else if (key == "cloud_url") st.cloudUrl = val;
     else if (key == "cloud_user") st.cloudUser = val;
     else if (key == "cloud_password") st.cloudPassword = val;
   }
   return st;
+}
+
+std::string Settings::provider() const {
+  std::string p;
+  for (char c : cloudProvider) p += tolower((unsigned char)c);
+  if (p.empty()) return cloudUrl.empty() ? "" : "webdav";
+  if (p == "webdav" || p == "nextcloud") return "webdav";
+  if (p == "dropbox") return "dropbox";
+  if (p == "gdrive" || p == "google" || p == "googledrive" || p == "drive") return "gdrive";
+  return "";
+}
+
+bool Settings::hasCloud() const {
+  if (!hasWifi()) return false;
+  std::string p = provider();
+  if (p == "webdav") return !cloudUrl.empty();
+  if (p == "dropbox") return !cloudClientId.empty() && !cloudRefreshToken.empty();
+  if (p == "gdrive") return !cloudClientId.empty() && !cloudClientSecret.empty() && !cloudRefreshToken.empty();
+  return false;
 }

@@ -7,9 +7,9 @@ changed by it, and the Pi version keeps working as before.
 
 **Status:** running on hardware. The firmware has the same features as the Pi
 version (typing, bold/italic/underline, page scrolling, status panel with battery,
-save / rename / open / new / delete) and cloud backup (Ctrl+E, over WebDAV;
+save / rename / open / new / delete) and cloud backup to Dropbox, Google Drive or WebDAV (Ctrl+E;
 see [docs/CLOUD_BACKUP.md](docs/CLOUD_BACKUP.md)). Cloud backup is written but not yet
-compiled or tried on the board.
+compiled or tried on the board, and has never been run against the real services.
 
 Confirmed on the board: the display (test pattern and the typing app), BLE keyboard
 pairing, typing and reconnecting after sleep, the power button (tap to wake, hold
@@ -61,7 +61,7 @@ Rough order of work:
    `tools/gen_font.py`)
 5. Editor, saving and loading (`editor`, `doc_store`, `storage_littlefs` on the
    flash), status panel (`ui`) and battery gauge (`battery`)
-6. Optional: Wi-Fi time sync, cloud backup (WebDAV, Ctrl+E)
+6. Optional: Wi-Fi time sync, cloud backup (Dropbox, Google Drive, WebDAV; Ctrl+E)
 
 ## Keys
 
@@ -70,7 +70,7 @@ Same as the Pi version. Typing, Enter (ends a line and saves), Backspace;
 pages, they do not move a cursor); **Ctrl+B/I/U** bold, italic, underline;
 **Ctrl+S** save (asks for a name the first time), **Ctrl+R** rename, **Ctrl+O** open
 (Up/Down choose, Shift = a page, Enter open, Delete then y/n, Esc cancel),
-**Ctrl+N** new file, **Ctrl+E** back up saved files to the cloud (WebDAV, see
+**Ctrl+N** new file, **Ctrl+E** back up saved files to the cloud (Dropbox, Google Drive or WebDAV, see
 [docs/CLOUD_BACKUP.md](docs/CLOUD_BACKUP.md)), **Ctrl+Esc** power down (save, show a message, deep sleep;
 press RESET to start again). Documents are Markdown files in `/documents` on the
 board's flash. The board has no battery-backed clock, so it sets the time over
@@ -88,7 +88,7 @@ pio run -e typing -t uploadfs
 
 At boot the typing app joins that network for a few seconds (up to ~15), sets the
 clock from the internet (NTP), and switches Wi-Fi off before Bluetooth starts. The same
-file holds the optional `cloud_url`, `cloud_user` and `cloud_password` for cloud backup. With
+file holds the optional cloud backup settings (see `config.example.txt`). With
 the clock set, the file browser shows each file's date and unsaved text is archived
 under a date-and-time name. With no config, no network or no internet it just carries
 on with the clock unset. `data/config.txt` is git-ignored so the password is not
@@ -107,14 +107,15 @@ the Python code from `src/` exists, the C++ is compared against it directly:
 - `textfmt` and Markdown conversion on thousands of random strings
 - file-name cleaning, the battery gauge arithmetic (including its rounding), and the
   settings-file parser
-- which documents the cloud backup uploads (against a fake uploader)
+- which documents the cloud backup uploads (against a fake uploader), and the Dropbox,
+  Google Drive and WebDAV request sequences (against a fake server)
 
 The editor (save, rename, open, new, delete, prompts, page scrolling) is checked with
 scripted sessions on a real folder, and the HID key decoder (shift, caps lock,
 rollover, key repeat) with hand-written cases. `test/render_demo.cpp` draws sample
 screens to image files for a visual check. Not covered, because it needs the
 hardware: the display driver on the panel, BLE, LittleFS, the I2C gauge, Wi-Fi/NTP and
-the WebDAV upload itself.
+the real HTTPS requests to Dropbox, Google and WebDAV servers.
 
 ## Building
 
@@ -130,5 +131,5 @@ pairing mode the first time; after that the bond is remembered.
 
 ## Not planned (for now)
 
-Classic Bluetooth keyboards (the S3 is BLE only), and rclone-style backup to Google
-Drive or Dropbox (the board uses WebDAV instead).
+Classic Bluetooth keyboards (the S3 is BLE only), and rclone (the board talks to
+Dropbox, Google Drive and WebDAV directly instead).

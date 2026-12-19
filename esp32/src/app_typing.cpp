@@ -4,12 +4,14 @@
 #include <driver/gpio.h>
 #include <esp_sleep.h>
 
+#include <memory>
 #include <vector>
 
 #include "battery.h"
 #include "ble_keyboard.h"
 #include "cloud_sync.h"
-#include "cloud_webdav.h"
+#include "cloud_http_esp.h"
+#include "cloud_providers.h"
 #include "config.h"
 #include "doc_store.h"
 #include "editor.h"
@@ -112,17 +114,18 @@ static void redraw(Redraw r) {
   }
 }
 
-// Ctrl+E: copy new and changed documents to the WebDAV folder from config.txt.
+// Ctrl+E: copy new and changed documents to the cloud service from config.txt.
 // Blocks for the few seconds it takes (typing waits; keys pressed meanwhile are
 // queued by BLE and handled afterwards). The result goes to the status corner.
 static Redraw runBackup() {
   if (!settings.hasCloud()) {
-    Serial.println("Cloud: set wifi_ssid and cloud_url in /config.txt (see config.example.txt)");
+    Serial.println("Cloud: not set up in /config.txt (see docs/CLOUD_BACKUP.md)");
     editor.showMessage("[Setup?]");
     return Redraw::Display;
   }
-  WebDavUploader uploader(settings);
-  CloudResult res = cloudBackup(storage, uploader);
+  EspHttp http(settings);
+  std::unique_ptr<Uploader> uploader = makeUploader(settings, http);
+  CloudResult res = cloudBackup(storage, *uploader);
   Serial.printf("Cloud: %s %s\n", res.message.c_str(), res.detail.c_str());
   editor.showMessage(res.message);
   return Redraw::Display;

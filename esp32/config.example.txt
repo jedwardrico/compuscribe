@@ -18,11 +18,27 @@ wifi_password=YourPassword
 #   AEST-10AEDT,M10.1.0,M4.1.0/3    Sydney
 timezone=UTC0
 
-# Cloud backup (Ctrl+E): copies saved documents to a WebDAV folder. Optional; leave
-# cloud_url out to turn it off. Works with Nextcloud, ownCloud, Synology, Box, pCloud
-# and other WebDAV services. See docs/CLOUD_BACKUP.md. Use an app password, not your
-# main account password. Keep the https:// so the password is sent encrypted.
-# The folder's parent must already exist; the folder itself is created if missing.
+# Cloud backup (Ctrl+E): copies saved documents to the cloud. Optional; leave
+# cloud_provider out (and cloud_url) to turn it off. Full steps: docs/CLOUD_BACKUP.md
+#
+# cloud_provider is one of: dropbox, gdrive, webdav.
+
+# --- Dropbox (get the token with tools/cloud_auth.py dropbox) ---
+#cloud_provider=dropbox
+#cloud_client_id=YourDropboxAppKey
+#cloud_refresh_token=...
+#cloud_folder=PiQuill
+
+# --- Google Drive (get the token with tools/cloud_auth.py gdrive) ---
+#cloud_provider=gdrive
+#cloud_client_id=YourClientId.apps.googleusercontent.com
+#cloud_client_secret=YourClientSecret
+#cloud_refresh_token=...
+#cloud_folder=PiQuill
+
+# --- WebDAV: Nextcloud, ownCloud, Synology, Box, pCloud ... Use an app password. ---
+# The folder's parent must exist; the folder itself is created if missing.
+#cloud_provider=webdav
 #cloud_url=https://cloud.example.com/remote.php/dav/files/YourUser/PiQuill
 #cloud_user=YourUser
 #cloud_password=YourAppPassword
