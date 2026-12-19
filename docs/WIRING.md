@@ -44,7 +44,7 @@ How it works:
 - **Press to turn on.** The button grounds the board's A pin ("on-only" wiring), so
   the board latches on and the Pi boots. Pressing while running does not cut power.
 - **Press to turn off.** The button's second pole pulls a Pi GPIO low. The Pi shuts
-  down cleanly (Nibwell saves and shows "Nibwell Powered Down."). As the very last
+  down cleanly (Inkscribe saves and shows "Inkscribe Powered Down."). As the very last
   step of the shutdown, the Pi raises its OFF pin and the board cuts power.
 
 ```

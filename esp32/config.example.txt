@@ -1,4 +1,4 @@
-# Nibwell ESP32 settings. Copy this file to data/config.txt and edit it, then put
+# Inkscribe ESP32 settings. Copy this file to data/config.txt and edit it, then put
 # it on the board with:  pio run -e typing -t uploadfs
 # (data/config.txt is ignored by git so your Wi-Fi password is not committed.)
 #

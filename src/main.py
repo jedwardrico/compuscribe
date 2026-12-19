@@ -1,5 +1,5 @@
 #
-# Nibwell
+# Inkscribe
 #
 # This code is open-source. Feel free to modify and redistribute as you want.
 #
@@ -728,7 +728,7 @@ def handle_key_press(e):
 
     #powerdown
     if e.name == "esc" and control_active: #ctrl+esc
-        power_down("Nibwell Powered Down.")
+        power_down("Inkscribe Powered Down.")
 
     if e.name == "tab": 
         #just using two spaces for tab, kind of cheating, whatever.
@@ -880,7 +880,7 @@ finally:
         while (display_updating or updating_input_area) and time.time() < deadline:
             time.sleep(0.05)
         save_current_doc()
-        show_shutdown_message("Nibwell Powered Down.")
+        show_shutdown_message("Inkscribe Powered Down.")
         epd.sleep()
     else:
         epd.init()

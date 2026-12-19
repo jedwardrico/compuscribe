@@ -15,7 +15,7 @@
     .dot { fill:#1b252d; }
   </style>
 
-  <text x="20" y="32" class="h" style="font-size:20px">Nibwell wiring: Raspberry Pi Zero 2 W, DESPI-C02 / GDEH0576T81, MAX17048, power chain</text>
+  <text x="20" y="32" class="h" style="font-size:20px">Inkscribe wiring: Raspberry Pi Zero 2 W, DESPI-C02 / GDEH0576T81, MAX17048, power chain</text>
   <text x="20" y="52" class="s">Pi pin labels: physical pin / BCM. Source: docs/WIRING.md. Untested on hardware; check polarity and pinouts before connecting a battery.</text>
 
   <!-- Legend -->

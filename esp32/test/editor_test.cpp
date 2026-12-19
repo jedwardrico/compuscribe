@@ -22,7 +22,7 @@ static Redraw press(Editor &ed, KeyType t, uint8_t m = 0) { return ed.onKey(K(t,
 static std::string rd(Storage &fs, const char *path) { std::string s; return fs.readFile(path, s) ? s : "<missing>"; }
 
 int main() {
-  std::string root = std::string(getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp") + "/nibwell_editor_test";
+  std::string root = std::string(getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp") + "/inkscribe_editor_test";
   std::filesystem::remove_all(root);
   HostStorage fs(root);
   DocStore docs(fs);

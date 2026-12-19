@@ -1,4 +1,4 @@
-# Inline text formatting (bold / italic / underline) for Nibwell.
+# Inline text formatting (bold / italic / underline) for Inkscribe.
 #
 # Formatting is stored in the text itself as invisible control characters that
 # toggle a style on/off, e.g. "plain \x01bold\x01 plain". They take no screen

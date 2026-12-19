@@ -2,7 +2,7 @@
 
 The MAX17048 (I2C address 0x36) estimates state of charge from the cell voltage,
 so it needs no current-sense wiring. If the gauge or the I2C libraries are missing,
-everything here quietly reports "no battery" and Nibwell runs as before.
+everything here quietly reports "no battery" and Inkscribe runs as before.
 
     gauge = Battery()
     gauge.start()           # polls in a background thread
