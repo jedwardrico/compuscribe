@@ -161,11 +161,28 @@ static void fillDisc(uint8_t *f, int cx, int cy, int r, bool black) {
       if (x * x + y * y <= r * r) setPixel(f, cx + x, cy + y, black);
 }
 
-// A solid triangle, apex at (cx, top), flat base at `bottom`, half-width `half` there.
-static void fillTriangle(uint8_t *f, int cx, int top, int bottom, int half) {
-  for (int y = top; y <= bottom; y++) {
-    int w = (int)((long)half * (y - top) / (bottom - top));
-    fillRect(f, cx - w, y, cx + w, y, true);
+// One bough: apex at (cx, top), widest at `bottom` where the half-width is `half`.
+// The sides curve gently with ragged needles and the lower edge hangs in drooping
+// scallops, so it reads as a branch rather than a triangle. `grow` fattens the
+// shape (used for a white halo that separates it from the bough below).
+static void fillBough(uint8_t *f, int cx, int top, int bottom, int half, float phase, bool black,
+                      int grow) {
+  const float PI_F = 3.14159265f;
+  for (int y = top - grow; y <= bottom + 22 + grow; y++) {
+    float t = (float)(y - top) / (float)(bottom - top);
+    if (t < 0) t = 0;
+    float tt = t > 1 ? 1.0f : t;
+    float edge = half * powf(tt, 0.85f);
+    if (tt > 0.15f && tt < 1.0f) edge += 3.0f * sinf(tt * 22.0f + phase);
+    if (t >= 1.0f) edge = (float)half;
+    for (int x = -half - grow; x <= half + grow; x++) {
+      float ax = fabsf((float)x);
+      float u = ax / (float)half;
+      float scallop = fabsf(sinf(ax * PI_F / 38.0f + phase)) * (14.0f - 6.0f * u);
+      float lower = bottom + scallop - 10.0f * u * u;  // tips curl up at the outer ends
+      if (y > lower + grow) continue;
+      if (ax <= edge + grow) setPixel(f, cx + x, y, black);
+    }
   }
 }
 
@@ -173,33 +190,35 @@ void renderSplash(uint8_t *f, const char *line) {
   clear(f);
   const int cx = SCREEN_W / 2;
   // star on top: a four-point sparkle
-  const int starY = 52;
+  const int starY = 50;
   for (int i = 0; i <= 26; i++) {
     int w = (26 - i) / 4;
     fillRect(f, cx - w, starY - i, cx + w, starY - i, true);
     fillRect(f, cx - w, starY + i, cx + w, starY + i, true);
-  }
-  for (int i = 0; i <= 26; i++) {
-    int w = (26 - i) / 4;
     fillRect(f, cx - i, starY - w, cx - i, starY + w, true);
     fillRect(f, cx + i, starY - w, cx + i, starY + w, true);
   }
-  // three tiers of branches, each overlapping the one above
-  fillTriangle(f, cx, 80, 220, 90);
-  fillTriangle(f, cx, 160, 330, 140);
-  fillTriangle(f, cx, 250, 450, 195);
-  // trunk and ground
-  fillRect(f, cx - 22, 451, cx + 22, 485, true);
-  hline(f, cx - 230, cx + 230, 486, 3);
-  // white gaps between tiers so they read as separate boughs
-  for (int t = 0; t < 3; t++) {
-    int y = (t == 0 ? 220 : t == 1 ? 330 : 450);
-    int half = (t == 0 ? 90 : t == 1 ? 140 : 195);
-    for (int x = -half; x <= half; x += 14) fillDisc(f, cx + x, y + 3, 4, false);
+  // trunk, slightly flared at the foot
+  for (int y = 440; y <= 490; y++) {
+    int w = 20 + (y > 470 ? (y - 470) / 2 : 0);
+    fillRect(f, cx - w, y, cx + w, y, true);
   }
-  // ornaments (white discs with a black centre) and a garland of dots
-  static const int orn[][2] = {{-30, 190}, {35, 140}, {-70, 300}, {10, 285}, {75, 320},
-                               {-120, 420}, {-50, 395}, {40, 410}, {110, 430}, {-5, 350}};
+  // five boughs, bottom first so each upper one overlaps the one below, with a white halo
+  struct Tier { int top, bottom, half; float phase; };
+  static const Tier tiers[] = {{300, 440, 200, 0.6f}, {235, 360, 165, 1.9f}, {170, 290, 130, 0.3f},
+                               {112, 215, 95, 2.4f},  {72, 150, 62, 1.1f}};
+  for (const Tier &t : tiers) {
+    fillBough(f, cx, t.top, t.bottom, t.half, t.phase, false, 5);
+    fillBough(f, cx, t.top, t.bottom, t.half, t.phase, true, 0);
+  }
+  // ground: a gently curved drift of snow
+  for (int x = -260; x <= 260; x++) {
+    int y = 486 + (int)(8.0f * (float)(x * x) / (260.0f * 260.0f));
+    fillRect(f, cx + x, y, cx + x, y + 2, true);
+  }
+  // ornaments (white discs with a black centre), tucked inside the boughs
+  static const int orn[][2] = {{-20, 130}, {28, 190}, {-60, 262}, {45, 318}, {-100, 345},
+                               {-20, 335}, {105, 395}, {-140, 405}, {-30, 415}, {60, 425}};
   for (const auto &o : orn) {
     fillDisc(f, cx + o[0], o[1], 9, false);
     fillDisc(f, cx + o[0], o[1], 3, true);
