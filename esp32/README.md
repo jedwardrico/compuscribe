@@ -1,6 +1,6 @@
-# Inkscribe ESP32 (work in progress)
+# CompuScribe ESP32 (work in progress)
 
-A separate, standalone variant of Inkscribe built around an Unexpected Maker
+A separate, standalone variant of CompuScribe built around an Unexpected Maker
 **FeatherS3[D] (ESP32-S3 Feather)** instead of a Raspberry Pi Zero 2 W. It lives in
 this folder only. Nothing in `src/`, `docs/` or the top-level README is used or
 changed by it, and the Pi version keeps working as before.

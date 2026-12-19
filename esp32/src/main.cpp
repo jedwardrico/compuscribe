@@ -1,4 +1,4 @@
-// Inkscribe ESP32 firmware: display bring-up test.
+// CompuScribe ESP32 firmware: display bring-up test.
 //
 // Draws a test pattern with a full update, then moves a box with partial
 // updates, then puts the panel to sleep. Open the serial monitor (115200) to
@@ -38,7 +38,7 @@ static void drawPattern() {
 void setup() {
   Serial.begin(115200);
   delay(500);
-  Serial.println("Inkscribe ESP32 display test");
+  Serial.println("CompuScribe ESP32 display test");
 
   epd.timing = true;
   if (!epd.begin()) {
