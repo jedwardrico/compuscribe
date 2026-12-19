@@ -103,7 +103,7 @@ powered) and `wiring-button-keyboard-switch.svg` (keyboard switched off in sleep
   `KEYBOARD_EN_PIN` (GPIO6) with a 100 k gate-to-GND pull-down. GPIO6 is driven low and
   held through deep sleep. The keyboard's ground floats when off, so give it no other
   wires to the Feather.
-- Wake: ext0 (active low). After a wake the button must stay down 300 ms, otherwise
+- Wake: ext0 (active low). After a wake the button must stay down 50 ms, otherwise
   the board goes back to sleep. Not compiled or tried on hardware yet.
 - Always-powered version (no FET): BAT+ pad to the pack's positive, BAT- pad to GND, and
   `KEYBOARD_EN_PIN` set to -1 (the current default). Quicker to reconnect after a wake,

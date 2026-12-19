@@ -24,7 +24,7 @@ static const int INPUT_STRIP_ROWS = 240;         // bottom rows refreshed while 
 static const int FULL_REFRESH_AFTER = 60;        // partial updates before a full refresh
 static const int LOW_BATTERY_SHUTDOWN = 5;       // percent: save and power off (when not charging)
 static const uint32_t BATTERY_POLL_MS = 30000;
-static const uint32_t WAKE_HOLD_MS = 300;        // after a button wake, the button must stay down this long
+static const uint32_t WAKE_HOLD_MS = 50;         // after a button wake, the button must stay down this long
 static const uint32_t RELEASE_WAIT_MS = 10000;   // max wait for the button to be released before sleeping
 
 static EPD5in76 epd(EPD_CS_PIN, EPD_DC_PIN, EPD_RST_PIN, EPD_BUSY_PIN);
