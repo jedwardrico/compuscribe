@@ -145,6 +145,7 @@ Redraw Editor::browseKey(const KeyEvent &e) {
     confirmDelete_ = false;
     return Redraw::Display;
   }
+  if ((e.mods & MOD_CTRL) && e.type == KeyType::Char && e.ch == 'n') return newDocument();
   int step = (e.mods & MOD_SHIFT) ? BROWSE_ROWS : 1;  // shift = a page at a time
   switch (e.type) {
     case KeyType::Up:
@@ -192,18 +193,23 @@ Redraw Editor::ctrlKey(const KeyEvent &e) {
     case 'b': text_.toggleFormat(textfmt::BOLD); return Redraw::Input;
     case 'i': text_.toggleFormat(textfmt::ITALIC); return Redraw::Input;
     case 'u': text_.toggleFormat(textfmt::UNDERLINE); return Redraw::Input;
-    case 'n':
-      archiveCurrent();
-      text_.clear();
-      scroll_ = 1;
-      setCurrent("");
-      docs_.saveWorking(text_.lines());
-      sessionStartMs_ = nowMs_();
-      console_ = "[New]";
-      armMessageClear();
-      return Redraw::DisplayFull;  // clean slate: a full refresh clears the old page
+    case 'n': return newDocument();
     default: return Redraw::None;
   }
+}
+
+// Save the current text and start an empty, unnamed document.
+Redraw Editor::newDocument() {
+  mode_ = Mode::Edit;
+  archiveCurrent();
+  text_.clear();
+  scroll_ = 1;
+  setCurrent("");
+  docs_.saveWorking(text_.lines());
+  sessionStartMs_ = nowMs_();
+  console_ = "[New]";
+  armMessageClear();
+  return Redraw::DisplayFull;  // clean slate: a full refresh clears the old page
 }
 
 Redraw Editor::editKey(const KeyEvent &e) {

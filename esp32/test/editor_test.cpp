@@ -124,6 +124,14 @@ int main() {
   ctrl(ed, 'n');
   CHECK(docs.docExists("untitled_1"));
 
+  // Ctrl+N inside the browser also starts a new file (and works with an empty list)
+  typeStr(ed, "abc");
+  ctrl(ed, 'o');
+  CHECK(ed.mode() == Mode::Browse);
+  CHECK(ctrl(ed, 'n') == Redraw::DisplayFull);
+  CHECK(ed.mode() == Mode::Edit && ed.docName().empty() && ed.text().lines().empty());
+  CHECK_EQ(ed.takeConsole(), "[New]");
+
   // pages: 30 lines = 3 pages; arrows scroll, typing while scrolled draws nothing
   for (int i = 0; i < 30; i++) { typeStr(ed, "line"); press(ed, KeyType::Enter); }
   CHECK(ed.totalPages() == 3 && ed.currentPage() == 3 && ed.scroll() == 1);

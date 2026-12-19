@@ -70,6 +70,7 @@ class Editor {
   Redraw promptKey(const KeyEvent &e);
   Redraw browseKey(const KeyEvent &e);
   Redraw ctrlKey(const KeyEvent &e);
+  Redraw newDocument();
   Redraw endModal(const char *msg);
   Redraw finishPrompt();
   Redraw openDocument(const std::string &name);

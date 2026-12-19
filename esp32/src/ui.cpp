@@ -73,10 +73,10 @@ static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
 static void drawBrowser(uint8_t *f, const Editor &ed) {
   const int visible = Editor::BROWSE_ROWS;
   drawCentered(f, F_SMALL, SCREEN_W / 2.0f, TEXT_TOP,
-               "Up/Down: choose  Shift: page  Enter: open  Del: delete  Esc: cancel");
+               "Up/Down: choose  Shift: page  Enter: open  Del: delete  Ctrl+N: new  Esc: cancel");
   const auto &items = ed.browseItems();
   if (items.empty()) {
-    drawText(f, F_TEXT, 10, LINE_H * 2, "(no saved files yet - Ctrl+S to save)");
+    drawText(f, F_TEXT, 10, LINE_H * 2, "(no saved files - Ctrl+N: new file)");
     return;
   }
   int idx = ed.browseIndex();
