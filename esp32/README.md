@@ -5,12 +5,16 @@ A separate, standalone variant of PiQuill built around an Unexpected Maker
 this folder only. Nothing in `src/`, `docs/` or the top-level README is used or
 changed by it, and the Pi version keeps working as before.
 
-**Status:** feature-complete on paper, untested on hardware. The firmware has the
-same features as the Pi version (typing, bold/italic/underline, page scrolling,
-status panel with battery, save / rename / open / new / delete), except cloud
-backup. Everything that does not touch hardware is checked on a PC against the
-Python code (see Tests). Nothing has been built with PlatformIO or run on the
-ESP32, the panel or the keyboard yet.
+**Status:** running on hardware. The firmware has the same features as the Pi
+version (typing, bold/italic/underline, page scrolling, status panel with battery,
+save / rename / open / new / delete), except cloud backup.
+
+Confirmed on the board: the display (test pattern and the typing app), BLE keyboard
+pairing, typing and reconnecting after sleep, the power button (tap to wake, hold
+2 s or Ctrl+Esc to power down), and the Wi-Fi clock check at boot. Not yet checked
+on the board: saving, reopening, renaming and deleting files, bold/italic/underline,
+page scrolling, and the battery percentage and low-battery shutdown. Everything that
+does not touch hardware is also checked on a PC against the Python code (see Tests).
 
 ## Why a separate device
 
@@ -48,9 +52,9 @@ Wiring and open questions: [docs/WIRING.md](docs/WIRING.md).
 Rough order of work:
 
 1. ~~Blink / serial "hello" to confirm the toolchain and board~~ (replaced by the display test)
-2. Display driver: init, full refresh, partial refresh (`epd5in76`; needs hardware test)
-3. BLE keyboard client (`ble_keyboard`, `hid_keys`; the BLE part has never been
-   compiled against the real library or run with a keyboard)
+2. Display driver: init, full refresh, partial refresh (`epd5in76`; works on the board)
+3. BLE keyboard client (`ble_keyboard`, `hid_keys`; works with the Keychron B1 Pro,
+   including reconnecting after sleep)
 4. Text, formatting and drawing (`text_buffer`, `textfmt`, `gfx`, bitmap fonts from
    `tools/gen_font.py`)
 5. Editor, saving and loading (`editor`, `doc_store`, `storage_littlefs` on the
