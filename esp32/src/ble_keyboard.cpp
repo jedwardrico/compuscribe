@@ -12,7 +12,7 @@ void BleKeyboard::begin(const char *nameFilter) {
   nameFilter_ = nameFilter ? nameFilter : "";
   queue_ = xQueueCreate(32, sizeof(Report));
 
-  NimBLEDevice::init("PiQuill");
+  NimBLEDevice::init("CompuScribe");
   // Bonding + LE Secure Connections, no passkey ("just works"). If the keyboard
   // insists on a passkey, pairing will fail and the log will say so.
   NimBLEDevice::setSecurityAuth(true, false, true);
