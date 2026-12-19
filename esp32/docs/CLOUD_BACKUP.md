@@ -51,14 +51,14 @@ board**, so do it before you start writing, or copy your documents off first.
    cloud_provider=dropbox
    cloud_client_id=YOUR_APP_KEY
    cloud_refresh_token=...
-   cloud_folder=PiQuill
+   cloud_folder=CompuScribe
    ```
 
 The refresh token doesn't expire (unless you revoke the app). No app secret is needed.
 
 ## Google Drive
 
-Files are created in a `PiQuill` folder in My Drive (`cloud_folder` to change it). The
+Files are created in a `CompuScribe` folder in My Drive (`cloud_folder` to change it). The
 app uses the `drive.file` permission, so it can only see files it created itself, never
 the rest of your Drive. That also means a folder or file you create by hand with the
 same name is not found, and a new one is made.
@@ -97,7 +97,7 @@ same name is not found, and a new one is made.
 
    ```
    cloud_provider=webdav
-   cloud_url=https://cloud.example.com/remote.php/dav/files/me/PiQuill
+   cloud_url=https://cloud.example.com/remote.php/dav/files/me/CompuScribe
    cloud_user=me
    cloud_password=the-app-password
    ```

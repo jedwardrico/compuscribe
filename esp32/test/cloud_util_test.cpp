@@ -24,7 +24,7 @@ int main() {
   CHECK_EQ(jsonString(tok, "access_token"), "ya29.a0/Af_x");
   CHECK_EQ(jsonString(tok, "expires_in"), "");          // a number, not a string
   CHECK_EQ(jsonString(tok, "missing"), "");
-  CHECK_EQ(jsonString("{\"files\":[{\"id\":\"1AbC\",\"name\":\"PiQuill\"}]}", "id"), "1AbC");
+  CHECK_EQ(jsonString("{\"files\":[{\"id\":\"1AbC\",\"name\":\"CompuScribe\"}]}", "id"), "1AbC");
   CHECK_EQ(jsonString("{\"files\":[]}", "id"), "");
   // a value equal to the key name is not mistaken for the key
   CHECK_EQ(jsonString("{\"a\":\"id\",\"id\":\"real\"}", "id"), "real");

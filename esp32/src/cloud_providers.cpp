@@ -187,7 +187,7 @@ bool GoogleDriveUploader::put(const std::string &name, const std::string &data, 
     q.headers.push_back({"Content-Type", "text/markdown; charset=utf-8"});
     q.body = data;
   } else {  // create it in the folder: metadata and content in one request
-    const std::string boundary = "piquill-boundary-7f3a9c";
+    const std::string boundary = "compuscribe-boundary-7f3a9c";
     q.method = "POST";
     q.url = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
     q.headers.push_back({"Content-Type", "multipart/related; boundary=" + boundary});

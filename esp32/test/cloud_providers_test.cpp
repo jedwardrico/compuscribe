@@ -28,7 +28,7 @@ int main() {
   Settings s = parseSettings("wifi_ssid=n\ncloud_url=https://x/dav\n");
   CHECK(s.provider() == "webdav" && s.hasCloud());
   s = parseSettings("wifi_ssid=n\ncloud_provider=Dropbox\ncloud_client_id=k\ncloud_refresh_token=r\n");
-  CHECK(s.provider() == "dropbox" && s.hasCloud() && s.cloudFolder == "PiQuill");
+  CHECK(s.provider() == "dropbox" && s.hasCloud() && s.cloudFolder == "CompuScribe");
   s = parseSettings("wifi_ssid=n\ncloud_provider=dropbox\ncloud_client_id=k\n");
   CHECK(!s.hasCloud());  // no refresh token
   s = parseSettings("wifi_ssid=n\ncloud_provider=gdrive\ncloud_client_id=k\ncloud_refresh_token=r\n");
@@ -41,16 +41,16 @@ int main() {
 
   // ---- WebDAV ----
   {
-    Settings w = parseSettings("wifi_ssid=n\ncloud_url=https://c.example/dav/files/me/PiQuill\ncloud_user=me\ncloud_password=pw\n");
+    Settings w = parseSettings("wifi_ssid=n\ncloud_url=https://c.example/dav/files/me/CompuScribe\ncloud_user=me\ncloud_password=pw\n");
     FakeHttp h;
     h.handler = [](const HttpRequest &r) { return FakeHttp::reply(r.method == "MKCOL" ? 405 : 201); };  // folder exists
     WebDavUploader up(w, h);
     std::string err;
     CHECK(up.begin(err));
-    CHECK(h.log.size() == 1 && h.log[0].method == "MKCOL" && h.log[0].url == "https://c.example/dav/files/me/PiQuill/");
+    CHECK(h.log.size() == 1 && h.log[0].method == "MKCOL" && h.log[0].url == "https://c.example/dav/files/me/CompuScribe/");
     CHECK(h.log[0].basicUser == "me" && h.log[0].basicPassword == "pw");
     CHECK(up.put("My Doc_.md", "hi\n", err));
-    CHECK(h.log[1].method == "PUT" && h.log[1].url == "https://c.example/dav/files/me/PiQuill/My%20Doc_.md" && h.log[1].body == "hi\n");
+    CHECK(h.log[1].method == "PUT" && h.log[1].url == "https://c.example/dav/files/me/CompuScribe/My%20Doc_.md" && h.log[1].body == "hi\n");
     up.end();
     CHECK(h.disconnects == 1);
     // bad login

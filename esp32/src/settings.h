@@ -10,7 +10,7 @@ struct Settings {
   std::string timezone = "UTC0";  // POSIX TZ string, e.g. "EST5EDT,M3.2.0,M11.1.0"
   // Cloud backup (Ctrl+E). cloudProvider is "webdav", "dropbox" or "gdrive".
   std::string cloudProvider;     // if empty: webdav when cloud_url is set, else off
-  std::string cloudFolder = "PiQuill";  // dropbox / gdrive: folder name
+  std::string cloudFolder = "CompuScribe";  // dropbox / gdrive: folder name
   std::string cloudUrl;          // webdav: the folder URL to copy into
   std::string cloudUser;         // webdav
   std::string cloudPassword;     // webdav (use an app password)

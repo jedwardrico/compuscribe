@@ -27,18 +27,18 @@ timezone=UTC0
 #cloud_provider=dropbox
 #cloud_client_id=YourDropboxAppKey
 #cloud_refresh_token=...
-#cloud_folder=PiQuill
+#cloud_folder=CompuScribe
 
 # --- Google Drive (get the token with tools/cloud_auth.py gdrive) ---
 #cloud_provider=gdrive
 #cloud_client_id=YourClientId.apps.googleusercontent.com
 #cloud_client_secret=YourClientSecret
 #cloud_refresh_token=...
-#cloud_folder=PiQuill
+#cloud_folder=CompuScribe
 
 # --- WebDAV: Nextcloud, ownCloud, Synology, Box, pCloud ... Use an app password. ---
 # The folder's parent must exist; the folder itself is created if missing.
 #cloud_provider=webdav
-#cloud_url=https://cloud.example.com/remote.php/dav/files/YourUser/PiQuill
+#cloud_url=https://cloud.example.com/remote.php/dav/files/YourUser/CompuScribe
 #cloud_user=YourUser
 #cloud_password=YourAppPassword

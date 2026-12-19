@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One-time sign-in for PiQuill ESP32 cloud backup to Dropbox or Google Drive.
+"""One-time sign-in for CompuScribe ESP32 cloud backup to Dropbox or Google Drive.
 
 Run this on a computer with a web browser (not on the board). It opens the
 service's consent page, then prints the lines to add to data/config.txt.
@@ -93,7 +93,7 @@ def gdrive(args):
                 self.send_response(200)
                 self.send_header("Content-Type", "text/plain; charset=utf-8")
                 self.end_headers()
-                self.wfile.write(b"PiQuill: signed in. You can close this tab and return to the terminal.")
+                self.wfile.write(b"CompuScribe: signed in. You can close this tab and return to the terminal.")
                 done.set()
             else:
                 self.send_response(404)
@@ -117,7 +117,7 @@ def gdrive(args):
         "code": result["code"], "client_id": args.client_id, "client_secret": args.client_secret,
         "redirect_uri": redirect, "grant_type": "authorization_code"})
     if "refresh_token" not in tok:
-        sys.exit("No refresh token came back. Remove PiQuill at myaccount.google.com/permissions and try again.")
+        sys.exit("No refresh token came back. Remove CompuScribe at myaccount.google.com/permissions and try again.")
     print("\nAdd these lines to data/config.txt:\n")
     print("cloud_provider=gdrive")
     print(f"cloud_client_id={args.client_id}")

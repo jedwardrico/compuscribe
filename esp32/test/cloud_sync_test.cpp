@@ -21,7 +21,7 @@ struct FakeUploader : Uploader {
 };
 
 int main() {
-  std::string root = std::string(getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp") + "/piquill_cloud_test";
+  std::string root = std::string(getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp") + "/compuscribe_cloud_test";
   std::filesystem::remove_all(root);
   HostStorage fs(root);
   fs.makeDir("/documents");
