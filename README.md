@@ -1,4 +1,4 @@
-# PiQuill
+# CompuScribe
 
 A distraction-free e-ink typewriter. A Raspberry Pi Zero 2 W drives a 5.76" e-paper
 display and reads a regular USB (or Bluetooth) keyboard. There is no desktop, no
@@ -6,7 +6,7 @@ browser and no notifications: you turn it on and type.
 
 The whole program is a small Python application in `src/`.
 
-PiQuill began as a fork of [ZeroWriter](https://github.com/zerowriter/zerowriter1) and has since diverged from it.
+CompuScribe began as a fork of [ZeroWriter](https://github.com/zerowriter/zerowriter1) and has since diverged from it.
 
 ## Hardware
 
@@ -70,7 +70,7 @@ bar, session time, word count, character count and the current file name.
 
 If a MAX17048 is connected, the bottom right of the status panel shows the battery
 percentage (`Bat 87%`, with a `+` while charging). Below 15% it reads `LOW`. At 5% or
-less, while not charging, PiQuill saves your work and powers off before the battery
+less, while not charging, CompuScribe saves your work and powers off before the battery
 runs out. With no gauge connected, nothing is shown and nothing changes. The
 percentage is refreshed with the rest of the panel, not on its own timer.
 
@@ -121,10 +121,10 @@ adjust that when starting `main.py`:
 | `ZW_FULL_REFRESH_AFTER` | 60 | Partial updates before a full-screen refresh |
 | `ZW_TIMING` | off | Set to `1` to print how long each update takes |
 | `ZW_BATTERY_WARN` | 15 | Percent at or below which the panel shows `LOW` |
-| `ZW_BATTERY_SHUTDOWN` | 5 | Percent at or below which PiQuill saves and powers off (not while charging) |
+| `ZW_BATTERY_SHUTDOWN` | 5 | Percent at or below which CompuScribe saves and powers off (not while charging) |
 | `ZW_BATTERY_POLL` | 30 | Seconds between battery readings |
 | `ZW_BATTERY_BUS` | 1 | I2C bus number |
-| `ZW_CLOUD_REMOTE` | unset | rclone destination for backups, e.g. `gdrive:PiQuill` |
+| `ZW_CLOUD_REMOTE` | unset | rclone destination for backups, e.g. `gdrive:CompuScribe` |
 | `ZW_CLOUD_TIMEOUT` | 120 | Seconds before a backup is given up on |
 
 Panel orientation and the SPI clock live in `src/waveshare_epd/epd5in76.py`; see

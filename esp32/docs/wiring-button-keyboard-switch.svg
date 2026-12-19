@@ -9,7 +9,7 @@
 .spi{stroke:#1f6fd1} .pwr{stroke:#d1322a} .gnd{stroke:#222} .ctl{stroke:#e08a00}
 .dot{fill:#1b252d} .part{fill:#fff;stroke:#33414d;stroke-width:2}
 </style>
-<text x="20" y="32" class="h" style="font-size:19px" text-anchor="start">PiQuill FeatherS3 wiring: Power button + keyboard low-side N-FET switch (data over BLE)</text>
+<text x="20" y="32" class="h" style="font-size:19px" text-anchor="start">CompuScribe FeatherS3 wiring: Power button + keyboard low-side N-FET switch (data over BLE)</text>
 <text x="20" y="52" class="s" text-anchor="start">All grounds common to Feather GND. Button is debounced in software. Draft, untested. GPIO5 is a placeholder: use any free RTC GPIO (0-21) that is on the header and not strapping/USB. Check battery polarity first.</text>
 <g transform="translate(900,90)"><text x="0" y="0" class="h" text-anchor="start">Legend</text>
 <line class="w spi" x1="0" y1="18" x2="36" y2="18"/><text x="46" y="22" class="t" text-anchor="start">Display signals</text>
