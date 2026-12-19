@@ -194,6 +194,11 @@ Redraw Editor::ctrlKey(const KeyEvent &e) {
     case 'i': text_.toggleFormat(textfmt::ITALIC); return Redraw::Input;
     case 'u': text_.toggleFormat(textfmt::UNDERLINE); return Redraw::Input;
     case 'n': return newDocument();
+    case 'e':
+      if (!doc_.empty()) saveCurrent();  // text that was never named is not uploaded, as on the Pi
+      backup_ = true;
+      console_ = "[Syncing]";
+      return Redraw::Display;
     default: return Redraw::None;
   }
 }

@@ -8,6 +8,8 @@
 
 #include "battery.h"
 #include "ble_keyboard.h"
+#include "cloud_sync.h"
+#include "cloud_webdav.h"
 #include "config.h"
 #include "doc_store.h"
 #include "editor.h"
@@ -35,6 +37,7 @@ static DocStore docs(storage);
 static Editor editor(docs, [] { return (uint32_t)millis(); });
 static Battery battery;
 static PowerButton button;
+static Settings settings;
 static bool lowBatteryShown = false;
 static uint32_t lastBatteryPoll = 0;
 
@@ -109,6 +112,22 @@ static void redraw(Redraw r) {
   }
 }
 
+// Ctrl+E: copy new and changed documents to the WebDAV folder from config.txt.
+// Blocks for the few seconds it takes (typing waits; keys pressed meanwhile are
+// queued by BLE and handled afterwards). The result goes to the status corner.
+static Redraw runBackup() {
+  if (!settings.hasCloud()) {
+    Serial.println("Cloud: set wifi_ssid and cloud_url in /config.txt (see config.example.txt)");
+    editor.showMessage("[Setup?]");
+    return Redraw::Display;
+  }
+  WebDavUploader uploader(settings);
+  CloudResult res = cloudBackup(storage, uploader);
+  Serial.printf("Cloud: %s %s\n", res.message.c_str(), res.detail.c_str());
+  editor.showMessage(res.message);
+  return Redraw::Display;
+}
+
 static Redraw maxRedraw(Redraw a, Redraw b) { return (int)a >= (int)b ? a : b; }
 
 // Warn once when the battery runs low; power off before it runs out.
@@ -150,7 +169,6 @@ void setup() {
   // to ~15 s) only happens on a cold boot. Wi-Fi must be off before BLE starts:
   // they share the radio.
   std::string cfg;
-  Settings settings;
   if (storage.readFile("/config.txt", cfg)) settings = parseSettings(cfg);
   else Serial.println("No /config.txt: clock will not be set (see config.example.txt)");
   syncTime(settings);
@@ -210,5 +228,6 @@ void loop() {
   }
 
   redraw(r);
+  if (editor.takeBackupRequest()) redraw(runBackup());  // "[Syncing]" is already on screen
   delay(1);
 }

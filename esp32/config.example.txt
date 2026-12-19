@@ -17,3 +17,12 @@ wifi_password=YourPassword
 #   IST-5:30                        India             JST-9                    Japan
 #   AEST-10AEDT,M10.1.0,M4.1.0/3    Sydney
 timezone=UTC0
+
+# Cloud backup (Ctrl+E): copies saved documents to a WebDAV folder. Optional; leave
+# cloud_url out to turn it off. Works with Nextcloud, ownCloud, Synology, Box, pCloud
+# and other WebDAV services. See docs/CLOUD_BACKUP.md. Use an app password, not your
+# main account password. Keep the https:// so the password is sent encrypted.
+# The folder's parent must already exist; the folder itself is created if missing.
+#cloud_url=https://cloud.example.com/remote.php/dav/files/YourUser/PiQuill
+#cloud_user=YourUser
+#cloud_password=YourAppPassword
