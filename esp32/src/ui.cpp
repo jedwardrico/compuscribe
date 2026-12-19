@@ -258,6 +258,7 @@ void renderSplash(uint8_t *f, const char *line) {
   for (const auto &p : snow) fillDisc(f, p[0], p[1], 3, true);
 
   drawCentered(f, F_BIG, cx, 510, "Merry Christmas Tracy!", 2);
+  drawCentered(f, F_TEXT, cx, 552, "Love, Jacob");
   drawCentered(f, F_SMALL, cx, 600, line);
 }
 
