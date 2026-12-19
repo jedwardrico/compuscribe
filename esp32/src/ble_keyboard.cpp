@@ -36,10 +36,31 @@ void BleKeyboard::onResult(const NimBLEAdvertisedDevice *dev) {
   // A bonded keyboard reconnecting often advertises without the HID service UUID
   // or a name, so a bonded address is accepted on its own.
   bool bonded = NimBLEDevice::isBonded(dev->getAddress());
-  if (!bonded) {
-    if (!dev->isAdvertisingService(NimBLEUUID(UUID_HID_SERVICE))) return;
-    bool nameMatch = nameFilter_.length() == 0 ||
-                     String(dev->getName().c_str()).indexOf(nameFilter_) >= 0;
+  bool hid = dev->isAdvertisingService(NimBLEUUID(UUID_HID_SERVICE));
+  bool nameMatch = nameFilter_.length() == 0 ||
+                   String(dev->getName().c_str()).indexOf(nameFilter_) >= 0;
+  // Appearance 0x03C1 = keyboard. With a bond stored, a keyboard that advertises
+  // that appearance is accepted even if its address does not match the bond (a
+  // private address that was not resolved).
+  bool kbAppearance = dev->haveAppearance() && dev->getAppearance() == 0x03C1 &&
+                      NimBLEDevice::getNumBonds() > 0;
+
+  // Diagnostics: list each interesting device once, so a log shows what the scan hears.
+  static NimBLEAddress seen[16];
+  static int nSeen = 0;
+  if (hid || bonded || nameMatch || kbAppearance) {
+    bool known = false;
+    for (int i = 0; i < nSeen; i++) known |= (seen[i] == dev->getAddress());
+    if (!known && nSeen < 16) {
+      seen[nSeen++] = dev->getAddress();
+      Serial.printf("BLE: seen '%s' %s rssi %d hid=%d bonded=%d kbAppearance=%d\n",
+                    dev->getName().c_str(), dev->getAddress().toString().c_str(),
+                    dev->getRSSI(), hid, bonded, kbAppearance);
+    }
+  }
+
+  if (!bonded && !kbAppearance) {
+    if (!hid) return;
     if (!nameMatch) return;
   }
   Serial.printf("BLE: found %s (%s)%s\n", dev->getName().c_str(),
