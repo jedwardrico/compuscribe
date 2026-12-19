@@ -211,15 +211,6 @@ static void drawPresent(uint8_t *f, int x0, int y0, int x1, int y1, bool dark) {
 void renderSplash(uint8_t *f, const char *line) {
   clear(f);
   const int cx = SCREEN_W / 2;
-  // star on top: a four-point sparkle
-  const int starY = 50;
-  for (int i = 0; i <= 28; i++) {
-    int w = (28 - i) * 2 / 5;
-    fillRect(f, cx - w, starY - i, cx + w, starY - i, true);
-    fillRect(f, cx - w, starY + i, cx + w, starY + i, true);
-    fillRect(f, cx - i, starY - w, cx - i, starY + w, true);
-    fillRect(f, cx + i, starY - w, cx + i, starY + w, true);
-  }
   // trunk, slightly flared at the foot
   for (int y = 440; y <= 490; y++) {
     int w = 20 + (y > 470 ? (y - 470) / 2 : 0);
@@ -232,6 +223,15 @@ void renderSplash(uint8_t *f, const char *line) {
   for (const Tier &t : tiers) {
     fillBough(f, cx, t.top, t.bottom, t.half, t.phase, false, 5);
     fillBough(f, cx, t.top, t.bottom, t.half, t.phase, true, 0);
+  }
+  // star on top: a four-point sparkle
+  const int starY = 42;
+  for (int i = 0; i <= 28; i++) {
+    int w = (28 - i) * 2 / 5;
+    fillRect(f, cx - w, starY - i, cx + w, starY - i, true);
+    fillRect(f, cx - w, starY + i, cx + w, starY + i, true);
+    fillRect(f, cx - i, starY - w, cx - i, starY + w, true);
+    fillRect(f, cx + i, starY - w, cx + i, starY + w, true);
   }
   // presents under the tree
   drawPresent(f, cx - 170, 438, cx - 90, 488, false);
