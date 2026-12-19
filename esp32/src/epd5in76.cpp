@@ -105,7 +105,7 @@ void EPD5in76::readBusy() {
                     (unsigned long)busyTimeoutMs);
       return;
     }
-    delay(5);
+    delay(1);  // poll finely: a 5 ms step adds up to 5 ms to every wait
   }
 }
 

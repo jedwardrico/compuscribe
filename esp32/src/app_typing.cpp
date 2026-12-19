@@ -210,5 +210,5 @@ void loop() {
   }
 
   redraw(r);
-  delay(5);
+  delay(1);
 }
