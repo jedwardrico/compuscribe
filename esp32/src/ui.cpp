@@ -155,4 +155,64 @@ void renderMessage(uint8_t *f, const char *msg) {
   drawText(f, F_TEXT, (SCREEN_W - textWidth(F_TEXT, m.size())) / 2, SCREEN_H / 2, m);
 }
 
+static void fillDisc(uint8_t *f, int cx, int cy, int r, bool black) {
+  for (int y = -r; y <= r; y++)
+    for (int x = -r; x <= r; x++)
+      if (x * x + y * y <= r * r) setPixel(f, cx + x, cy + y, black);
+}
+
+// A solid triangle, apex at (cx, top), flat base at `bottom`, half-width `half` there.
+static void fillTriangle(uint8_t *f, int cx, int top, int bottom, int half) {
+  for (int y = top; y <= bottom; y++) {
+    int w = (int)((long)half * (y - top) / (bottom - top));
+    fillRect(f, cx - w, y, cx + w, y, true);
+  }
+}
+
+void renderSplash(uint8_t *f, const char *line) {
+  clear(f);
+  const int cx = SCREEN_W / 2;
+  // star on top: a four-point sparkle
+  const int starY = 52;
+  for (int i = 0; i <= 26; i++) {
+    int w = (26 - i) / 4;
+    fillRect(f, cx - w, starY - i, cx + w, starY - i, true);
+    fillRect(f, cx - w, starY + i, cx + w, starY + i, true);
+  }
+  for (int i = 0; i <= 26; i++) {
+    int w = (26 - i) / 4;
+    fillRect(f, cx - i, starY - w, cx - i, starY + w, true);
+    fillRect(f, cx + i, starY - w, cx + i, starY + w, true);
+  }
+  // three tiers of branches, each overlapping the one above
+  fillTriangle(f, cx, 80, 220, 90);
+  fillTriangle(f, cx, 160, 330, 140);
+  fillTriangle(f, cx, 250, 450, 195);
+  // trunk and ground
+  fillRect(f, cx - 22, 451, cx + 22, 485, true);
+  hline(f, cx - 230, cx + 230, 486, 3);
+  // white gaps between tiers so they read as separate boughs
+  for (int t = 0; t < 3; t++) {
+    int y = (t == 0 ? 220 : t == 1 ? 330 : 450);
+    int half = (t == 0 ? 90 : t == 1 ? 140 : 195);
+    for (int x = -half; x <= half; x += 14) fillDisc(f, cx + x, y + 3, 4, false);
+  }
+  // ornaments (white discs with a black centre) and a garland of dots
+  static const int orn[][2] = {{-30, 190}, {35, 140}, {-70, 300}, {10, 285}, {75, 320},
+                               {-120, 420}, {-50, 395}, {40, 410}, {110, 430}, {-5, 350}};
+  for (const auto &o : orn) {
+    fillDisc(f, cx + o[0], o[1], 9, false);
+    fillDisc(f, cx + o[0], o[1], 3, true);
+  }
+  // snow
+  static const int snow[][2] = {{90, 60},  {170, 120}, {260, 40},  {120, 250}, {60, 380},
+                                {200, 450}, {330, 90},  {380, 300}, {700, 70},  {790, 150},
+                                {640, 40},  {740, 280}, {850, 380}, {680, 420}, {560, 120},
+                                {800, 470}, {150, 540}, {770, 540}, {880, 60},  {30, 200}};
+  for (const auto &p : snow) fillDisc(f, p[0], p[1], 3, true);
+
+  drawCentered(f, F_BIG, cx, 510, "Merry Christmas Tracy!", 2);
+  drawCentered(f, F_SMALL, cx, 600, line);
+}
+
 }  // namespace ui

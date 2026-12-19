@@ -60,6 +60,8 @@ int main(int, char **argv) {
   ctrl(ed, 'o'); key(ed, KeyType::Down);
   ui::renderDisplay(frame, ed, bat);
   dump(frame, prefix + "_browse.pbm");
+  ui::renderSplash(frame, "PiQuill Powered down");
+  dump(frame, prefix + "_splash.pbm");
 
   // prompt, scrolled page, low battery
   key(ed, KeyType::Escape); ctrl(ed, 'r');

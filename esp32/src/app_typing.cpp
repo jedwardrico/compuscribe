@@ -62,7 +62,7 @@ static void keyboardPower(bool on) {
 // The power button wakes the board again.
 static void powerDown(const char *msg) {
   editor.saveNow();
-  ui::renderMessage(epd.frame(), msg);
+  ui::renderSplash(epd.frame(), msg);
   epd.display();
   delay(3000);
   epd.sleep();
@@ -119,7 +119,7 @@ static Redraw checkBattery() {
   }
   int pct = battery.percent();
   if (pct <= LOW_BATTERY_SHUTDOWN) {
-    powerDown("Battery low. Powered Down.");
+    powerDown("Battery low. Powered down");
   } else if (pct <= ui::LOW_BATTERY_WARN && !lowBatteryShown) {
     lowBatteryShown = true;
     return Redraw::Display;  // redraw so "LOW" appears
@@ -168,7 +168,7 @@ void setup() {
 
   // Woken (or reset) with a nearly flat battery: show the message and sleep again.
   if (battery.present() && !battery.charging() && battery.percent() <= LOW_BATTERY_SHUTDOWN)
-    powerDown("Battery low. Powered Down.");
+    powerDown("Battery low. Powered down");
 
   // One full refresh both clears whatever the panel still shows (the goodbye
   // screen) and draws the document, then switch to partial updates for typing.
@@ -200,8 +200,8 @@ void loop() {
   for (const KeyEvent &e : events) r = maxRedraw(r, editor.onKey(e));
   r = maxRedraw(r, editor.tick());
 
-  if (editor.powerDownRequested()) powerDown("PiQuill Powered Down.");
-  if (button.update(buttonDown(), millis()) == ButtonEvent::LongPress) powerDown("PiQuill Powered Down.");
+  if (editor.powerDownRequested()) powerDown("PiQuill Powered down");
+  if (button.update(buttonDown(), millis()) == ButtonEvent::LongPress) powerDown("PiQuill Powered down");
 
   if (millis() - lastBatteryPoll > BATTERY_POLL_MS) {
     lastBatteryPoll = millis();
