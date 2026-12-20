@@ -52,6 +52,7 @@ HttpResponse EspHttp::send(const HttpRequest &req) {
   http.setTimeout(HTTP_TIMEOUT_MS);
   http.setConnectTimeout(HTTP_TIMEOUT_MS);
   http.setReuse(false);
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);  // GitHub release links redirect (GET only)
   if (!req.basicUser.empty()) http.setAuthorization(req.basicUser.c_str(), req.basicPassword.c_str());
   for (const auto &h : req.headers) http.addHeader(h.first.c_str(), h.second.c_str());
 

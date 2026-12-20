@@ -17,6 +17,8 @@ struct Settings {
   std::string cloudClientId;     // dropbox / gdrive: your OAuth app
   std::string cloudClientSecret; // gdrive only
   std::string cloudRefreshToken; // dropbox / gdrive: from tools/cloud_auth.py
+  // Firmware updates (Ctrl+G): the manifest published with each release.
+  std::string updateUrl = "https://github.com/jedwardrico/compuscribe/releases/latest/download/manifest.txt";
   bool hasWifi() const { return !wifiSsid.empty(); }
   // The provider in use: "webdav", "dropbox", "gdrive", or "" if none is set up.
   std::string provider() const;
@@ -28,5 +30,5 @@ struct Settings {
 // leading/trailing spaces) and may itself contain '='. Unknown keys are ignored.
 // Keys: wifi_ssid, wifi_password, timezone, cloud_provider, cloud_folder,
 // cloud_url, cloud_user, cloud_password, cloud_client_id, cloud_client_secret,
-// cloud_refresh_token.
+// cloud_refresh_token, update_url.
 Settings parseSettings(const std::string &text);
