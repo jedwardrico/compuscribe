@@ -58,6 +58,26 @@ higher build.
    writes `release/firmware.bin` and `release/manifest.txt`.
 3. `gh release create v<number> release/firmware.bin release/manifest.txt`
 
+## Automatic releases (GitHub Actions)
+
+`.github/workflows/release.yml` runs on every push to `main` that changes the
+firmware (`src/`, `platformio.ini`). It runs the tests, builds, signs and publishes a
+release whose build number is the latest release's number + 1 (so you don't edit
+`src/version.h` for releases). You can also start it by hand from the Actions tab.
+
+One-time setup:
+
+1. Do the key setup above and push `src/update_key.h`.
+2. Store the private key as a repository secret:
+   `gh secret set UPDATE_SIGNING_KEY < keys/update_private.pem`
+
+Until both exist the workflow only runs the tests and makes no release.
+
+This puts the private key on GitHub, so what protects it is your GitHub account and
+who can push to `main`: anyone who can change the workflow or push to `main` can sign
+a release. Keep two-factor on, and consider requiring a pull request to change
+`main`. (The secret is not exposed to pull requests from forks.)
+
 ## Limits (read these)
 
 - **Signing is in the app, not in the chip.** The firmware checks the signature, but

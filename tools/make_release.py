@@ -19,7 +19,10 @@ For each release:
 
 The board reads .../releases/latest/download/manifest.txt, so the newest release is
 the one it installs. (Add `--image path/to/firmware.bin` to sign an existing image
-instead of building one.)
+instead of building one; version.h is then not checked.)
+
+The GitHub workflow (.github/workflows/release.yml) does all of this on every push
+to main; see docs/FIRMWARE_UPDATES.md.
 """
 import hashlib
 import os
@@ -93,7 +96,9 @@ def sign(message):
 def release(version, repo, image):
     with open(os.path.join(root, "src", "version.h")) as f:
         m = re.search(r"#define\s+FIRMWARE_VERSION\s+(\d+)", f.read())
-    if not m or int(m.group(1)) != version:
+    # With --image the build number was set some other way (the GitHub workflow passes
+    # -DFIRMWARE_VERSION), so version.h is not checked.
+    if image is None and (not m or int(m.group(1)) != version):
         sys.exit("src/version.h says build %s, not %d: set FIRMWARE_VERSION first"
                  % (m.group(1) if m else "?", version))
     if image is None:
