@@ -5,7 +5,10 @@
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
 
+#include "boot_guard_esp.h"
 #include "ota_manifest.h"
+#include "update_key.h"
+#include "update_verify.h"
 #include "version.h"
 
 extern const uint8_t rootca_crt_bundle_start[] asm("_binary_x509_crt_bundle_start");
@@ -117,13 +120,28 @@ UpdateResult checkAndInstallUpdate(EspHttp &http, const Settings &s, bool batter
   }
 
   UpdateManifest m;
-  UpdateDecision d = decideUpdate(res.body, FIRMWARE_VERSION, batteryPresent, batteryPercent, charging, m);
+  UpdateContext ctx;
+  ctx.currentVersion = FIRMWARE_VERSION;
+  ctx.badVersion = bootGuardBadVersion();
+  ctx.batteryPresent = batteryPresent;
+  ctx.batteryPercent = batteryPercent;
+  ctx.charging = charging;
+  ctx.hasKey = UPDATE_PUBLIC_KEY_PEM[0] != '\0';
+  ctx.verify = [](const std::string &msg, const std::string &sig) { return verifyUpdateSignature(UPDATE_PUBLIC_KEY_PEM, msg, sig); };
+  UpdateDecision d = decideUpdate(res.body, ctx, m);
   UpdateResult out;
   switch (d) {
     case UpdateDecision::UpToDate:
       out = fail("[Up to date]", "running build " + std::to_string(FIRMWARE_VERSION));
       break;
     case UpdateDecision::BadManifest: out = fail("[No update info]", "manifest is incomplete or malformed"); break;
+    case UpdateDecision::NoKey:
+      out = fail("[No signing key]", "this firmware has no public key (run tools/make_release.py keygen and flash once over USB)");
+      break;
+    case UpdateDecision::BadSignature: out = fail("[Bad signature]", "manifest is not signed by the release key"); break;
+    case UpdateDecision::KnownBad:
+      out = fail("[Update skipped]", "build " + std::to_string(m.version) + " failed to start here and was rolled back");
+      break;
     case UpdateDecision::InsecureUrl: out = fail("[Update refused]", "firmware URL is not https"); break;
     case UpdateDecision::LowBattery:
       out = fail("[Charge first]", "battery below " + std::to_string(UPDATE_MIN_BATTERY) + "%");
@@ -136,6 +154,9 @@ UpdateResult checkAndInstallUpdate(EspHttp &http, const Settings &s, bool batter
         Serial.printf("Update: build %d -> %d, %u bytes\n", FIRMWARE_VERSION, m.version, (unsigned)m.size);
         out = download(m, part);
         if (out.installed) {
+          // Start the trial before switching: if power fails in between, the old build
+          // notices the update never took effect and clears it.
+          bootGuardMarkPending(m.version);
           if (esp_ota_set_boot_partition(part) != ESP_OK) out = fail("[Update failed]", "could not switch boot slot");
           else out.newVersion = m.version;
         }

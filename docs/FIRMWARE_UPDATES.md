@@ -23,22 +23,52 @@ screen says so and the board restarts into the new build.
 - Your documents and `/config.txt` live in a separate LittleFS partition and are not
   touched. (`uploadfs` over USB is what erases them; an OTA update does not.)
 
+## Signing
+
+Every release is signed with an ECDSA P-256 key that only you hold. The firmware has
+the matching public key built in (`src/update_key.h`) and refuses any manifest whose
+signature does not verify. The signature covers the build number, size and SHA-256 of
+`firmware.bin`, so a release cannot be altered, swapped for another image or replayed
+as a different build. Someone who gets into your GitHub account can publish a release,
+but the board will not install it without your private key.
+
+One-time setup:
+
+1. `python3 tools/make_release.py keygen` makes `keys/update_private.pem` (git-ignored)
+   and writes the public key to `src/update_key.h`. **Back up the private key and keep
+   it off GitHub.** If you lose it, boards already in use can only be updated over USB;
+   if it leaks, anyone can sign updates for them.
+2. Commit `src/update_key.h` and flash a build that contains it over USB, once.
+
+Until a key is built in, Ctrl+G shows `[No signing key]` and installs nothing.
+
+## Automatic rollback
+
+A new build starts "on trial". Each start without proof of health is counted; the
+build is confirmed after it has run 30 seconds, or when it powers down cleanly. If it
+starts three times without being confirmed (a crash loop), the next start switches
+back to the previous firmware, restarts, and remembers that build number as bad:
+Ctrl+G shows `[Update skipped]` for it (and anything older) until you publish a
+higher build.
+
 ## Publishing a release
 
 1. Set `FIRMWARE_VERSION` in `src/version.h` to the next number and commit.
-2. `python3 tools/make_release.py <number> <owner>/<repo>` builds and writes
-   `release/firmware.bin` and `release/manifest.txt`.
+2. `python3 tools/make_release.py release <number> <owner>/<repo>` builds, signs and
+   writes `release/firmware.bin` and `release/manifest.txt`.
 3. `gh release create v<number> release/firmware.bin release/manifest.txt`
 
 ## Limits (read these)
 
-- **Not signed.** The checksum and HTTPS protect against corruption and against
-  someone tampering in transit, but not against a compromised GitHub account or
-  repository: whoever can publish a release can run code on the board. Signed images
-  (secure boot / signed OTA) are not set up.
-- **No automatic rollback.** If a new build is valid but crashes on start, the board
-  does not switch back by itself (the Arduino-ESP32 bootloader is built without
-  rollback). Recover by flashing over USB: the chip's ROM bootloader always works.
-  First update only to builds you have run on a board.
+- **Signing is in the app, not in the chip.** The firmware checks the signature, but
+  ESP32 Secure Boot (which makes the chip refuse unsigned code even over USB) is not
+  enabled; it burns one-time eFuses and can brick a board, so it is a separate decision.
+  Anyone with USB access can still flash anything.
+- **Rollback only catches builds that start and then crash or reset.** A build that
+  runs but is broken (wrong screen, no keyboard) or hangs without resetting is not
+  detected. A crash before `setup()` starts (very early) also is not counted. The
+  recovery is a USB flash: the chip's ROM bootloader always works.
 - **The first update needs a USB flash** of a build that contains this feature.
+  Rollback protects updates installed *by* a build that has it, so the first
+  OTA-installed build is the first one under protection.
 - Untested on hardware, like the rest of the Wi-Fi code.

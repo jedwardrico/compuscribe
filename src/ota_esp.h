@@ -1,6 +1,7 @@
 // Firmware update over Wi-Fi (Ctrl+G): reads the release manifest, and if it names a
-// newer build downloads firmware.bin over HTTPS into the idle app slot, checks its
-// SHA-256, and only then switches the boot slot. The running firmware and your
+// newer build, checks the manifest's signature, downloads firmware.bin over HTTPS
+// into the idle app slot, checks its SHA-256, and only then switches the boot slot.
+// If the new build then fails to start, boot_guard rolls back to this one. The running firmware and your
 // documents (a separate LittleFS partition) are not touched until that last step.
 //
 // UNTESTED on hardware: written against ESP-IDF's esp_ota_* API as used by the
