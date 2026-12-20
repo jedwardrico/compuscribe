@@ -55,7 +55,7 @@ textWidth=16
 linespacing = 36
 chars_per_line = 52
 lines_on_screen = 14  # lines of text shown above the input line
-TEXT_TOP = 4
+TEXT_TOP = 20
 INPUT_Y = TEXT_TOP + lines_on_screen * linespacing  # top of the input line area
 PANEL_Y = INPUT_Y + 40    # top of the bottom panel (page bar, divider, stats, file name)
 # partial updates leave ghosting; after this many, the next full redraw
