@@ -75,7 +75,8 @@ pages, they do not move a cursor); **Ctrl+B/I/U** bold, italic, underline;
 **Ctrl+S** save (asks for a name the first time), **Ctrl+R** rename, **Ctrl+O** open
 (Up/Down choose, Shift = a page, Enter open, Delete then y/n, Esc cancel),
 **Ctrl+N** new file, **Ctrl+E** back up saved files to the cloud (Dropbox, Google Drive or WebDAV, see
-[docs/CLOUD_BACKUP.md](docs/CLOUD_BACKUP.md)), **Ctrl+Esc** power down (save, show a message, deep sleep;
+[docs/CLOUD_BACKUP.md](docs/CLOUD_BACKUP.md)), **Ctrl+G** install a firmware update over Wi-Fi (see
+[docs/FIRMWARE_UPDATES.md](docs/FIRMWARE_UPDATES.md)), **Ctrl+Esc** power down (save, show a message, deep sleep;
 press RESET to start again). Documents are Markdown files in `/documents` on the
 board's flash. The board has no battery-backed clock, so it sets the time over
 Wi-Fi at boot (see Settings); until then file dates are blank. "Most recent first"

@@ -12,3 +12,4 @@ pi/src/data/
 *.egg-info/
 build/
 dist/
+release/

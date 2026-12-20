@@ -1,0 +1,148 @@
+#include "ota_esp.h"
+
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <esp_ota_ops.h>
+#include <mbedtls/sha256.h>
+
+#include "ota_manifest.h"
+#include "version.h"
+
+extern const uint8_t rootca_crt_bundle_start[] asm("_binary_x509_crt_bundle_start");
+extern const uint8_t rootca_crt_bundle_end[] asm("_binary_x509_crt_bundle_end");
+
+static const uint32_t DOWNLOAD_STALL_MS = 20000;  // give up if no bytes arrive for this long
+
+static UpdateResult fail(const char *message, const std::string &detail) {
+  UpdateResult r;
+  r.message = message;
+  r.detail = detail;
+  return r;
+}
+
+static std::string hex(const unsigned char *d, size_t n) {
+  static const char *H = "0123456789abcdef";
+  std::string s;
+  for (size_t i = 0; i < n; i++) {
+    s += H[d[i] >> 4];
+    s += H[d[i] & 15];
+  }
+  return s;
+}
+
+// Stream the image into the next OTA slot. Does not change the boot slot.
+static UpdateResult download(const UpdateManifest &m, const esp_partition_t *part) {
+  WiFiClientSecure client;
+  client.setCACertBundle(rootca_crt_bundle_start, rootca_crt_bundle_end - rootca_crt_bundle_start);
+  HTTPClient http;
+  if (!http.begin(client, m.url.c_str())) return fail("[Update failed]", "bad firmware URL");
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);  // release assets redirect to another host
+  http.setConnectTimeout(20000);
+  http.setTimeout(DOWNLOAD_STALL_MS);
+  int code = http.GET();
+  if (code != 200) {
+    http.end();
+    return fail("[Update failed]", "firmware download: HTTP " + std::to_string(code));
+  }
+  int len = http.getSize();
+  if (len > 0 && (size_t)len != m.size) {
+    http.end();
+    return fail("[Update failed]", "firmware size does not match the manifest");
+  }
+
+  esp_ota_handle_t handle = 0;
+  if (esp_ota_begin(part, m.size, &handle) != ESP_OK) {
+    http.end();
+    return fail("[Update failed]", "could not start writing the update slot");
+  }
+  mbedtls_sha256_context sha;
+  mbedtls_sha256_init(&sha);
+  mbedtls_sha256_starts(&sha, 0);
+
+  WiFiClient *stream = http.getStreamPtr();
+  uint8_t buf[1024];
+  size_t total = 0;
+  uint32_t lastData = millis();
+  std::string error;
+  while (total < m.size && error.empty()) {
+    size_t avail = stream->available();
+    if (avail == 0) {
+      if (!http.connected() || millis() - lastData > DOWNLOAD_STALL_MS) error = "download stalled";
+      delay(5);
+      continue;
+    }
+    size_t want = avail < sizeof(buf) ? avail : sizeof(buf);
+    if (want > m.size - total) want = m.size - total;
+    int n = stream->readBytes(buf, want);
+    if (n <= 0) continue;
+    lastData = millis();
+    mbedtls_sha256_update(&sha, buf, n);
+    if (esp_ota_write(handle, buf, n) != ESP_OK) error = "flash write failed";
+    total += n;
+    if (total % (64 * 1024) < (size_t)n) Serial.printf("Update: %u / %u bytes\n", (unsigned)total, (unsigned)m.size);
+  }
+  http.end();
+
+  unsigned char digest[32];
+  mbedtls_sha256_finish(&sha, digest);
+  mbedtls_sha256_free(&sha);
+
+  if (!error.empty()) {
+    esp_ota_abort(handle);
+    return fail("[Update failed]", error);
+  }
+  if (hex(digest, 32) != m.sha256) {
+    esp_ota_abort(handle);
+    return fail("[Update failed]", "checksum mismatch: download is corrupt or not the release in the manifest");
+  }
+  // esp_ota_end also checks that the image is a well-formed ESP32 app.
+  if (esp_ota_end(handle) != ESP_OK) return fail("[Update failed]", "image failed validation");
+  UpdateResult ok;
+  ok.installed = true;
+  return ok;
+}
+
+UpdateResult checkAndInstallUpdate(EspHttp &http, const Settings &s, bool batteryPresent, int batteryPercent, bool charging) {
+  if (!s.hasWifi()) return fail("[Setup?]", "no wifi_ssid in /config.txt");
+  std::string error;
+  if (!http.connect(error)) return fail("[No Wi-Fi]", error);
+
+  HttpRequest req;
+  req.method = "GET";
+  req.url = s.updateUrl;
+  HttpResponse res = http.send(req);
+  if (res.code != 200) {
+    http.disconnect();
+    return fail("[No update info]", "manifest: " + (res.code < 0 ? res.error : "HTTP " + std::to_string(res.code)));
+  }
+
+  UpdateManifest m;
+  UpdateDecision d = decideUpdate(res.body, FIRMWARE_VERSION, batteryPresent, batteryPercent, charging, m);
+  UpdateResult out;
+  switch (d) {
+    case UpdateDecision::UpToDate:
+      out = fail("[Up to date]", "running build " + std::to_string(FIRMWARE_VERSION));
+      break;
+    case UpdateDecision::BadManifest: out = fail("[No update info]", "manifest is incomplete or malformed"); break;
+    case UpdateDecision::InsecureUrl: out = fail("[Update refused]", "firmware URL is not https"); break;
+    case UpdateDecision::LowBattery:
+      out = fail("[Charge first]", "battery below " + std::to_string(UPDATE_MIN_BATTERY) + "%");
+      break;
+    case UpdateDecision::Install: {
+      const esp_partition_t *part = esp_ota_get_next_update_partition(nullptr);
+      if (!part) out = fail("[Update failed]", "no OTA slot (partition table has no second app slot)");
+      else if (m.size > part->size) out = fail("[Update failed]", "firmware is larger than the update slot");
+      else {
+        Serial.printf("Update: build %d -> %d, %u bytes\n", FIRMWARE_VERSION, m.version, (unsigned)m.size);
+        out = download(m, part);
+        if (out.installed) {
+          if (esp_ota_set_boot_partition(part) != ESP_OK) out = fail("[Update failed]", "could not switch boot slot");
+          else out.newVersion = m.version;
+        }
+      }
+      break;
+    }
+  }
+  http.disconnect();
+  return out;
+}

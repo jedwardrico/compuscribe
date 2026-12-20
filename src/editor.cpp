@@ -199,6 +199,11 @@ Redraw Editor::ctrlKey(const KeyEvent &e) {
       backup_ = true;
       console_ = "[Syncing]";
       return Redraw::Display;
+    case 'g':  // get a firmware update
+      if (!doc_.empty()) saveCurrent();
+      update_ = true;
+      console_ = "[Checking]";
+      return Redraw::Display;
     default: return Redraw::None;
   }
 }

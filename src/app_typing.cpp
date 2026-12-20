@@ -9,6 +9,8 @@
 
 #include "battery.h"
 #include "ble_keyboard.h"
+#include "ota_esp.h"
+#include "version.h"
 #include "cloud_sync.h"
 #include "cloud_http_esp.h"
 #include "cloud_providers.h"
@@ -131,6 +133,26 @@ static Redraw runBackup() {
   return Redraw::Display;
 }
 
+// Ctrl+G: look for a newer firmware release and install it. The open document is
+// already saved. On success the board restarts into the new firmware (a few
+// seconds of black-and-white splash first); otherwise the reason shows in the corner.
+static Redraw runUpdate() {
+  EspHttp http(settings);
+  UpdateResult res = checkAndInstallUpdate(http, settings, battery.present(), battery.percent(), battery.charging());
+  Serial.printf("Update: %s %s\n", res.message.c_str(), res.detail.c_str());
+  if (res.installed) {
+    char msg[48];
+    snprintf(msg, sizeof msg, "Updated to build %d. Restarting", res.newVersion);
+    ui::renderSplash(epd.frame(), msg);
+    epd.display();
+    delay(2000);
+    epd.sleep();
+    ESP.restart();
+  }
+  editor.showMessage(res.message);
+  return Redraw::Display;
+}
+
 static Redraw maxRedraw(Redraw a, Redraw b) { return (int)a >= (int)b ? a : b; }
 
 // Warn once when the battery runs low; power off before it runs out.
@@ -153,7 +175,7 @@ static Redraw checkBattery() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("CompuScribe ESP32 typing app");
+  Serial.printf("CompuScribe ESP32 typing app, build %d\n", FIRMWARE_VERSION);
 
   pinMode(POWER_BUTTON_PIN, INPUT);  // external 10 k pull-up to 3V3
   checkWakeHold();
@@ -231,6 +253,7 @@ void loop() {
   }
 
   redraw(r);
+  if (editor.takeUpdateRequest()) redraw(runUpdate());
   if (editor.takeBackupRequest()) redraw(runBackup());  // "[Syncing]" is already on screen
   delay(1);
 }

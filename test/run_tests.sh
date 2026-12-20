@@ -43,4 +43,6 @@ g++ -std=c++17 -Wall -I../src cloud_providers_test.cpp ../src/cloud_providers.cp
 "$T/cp"
 g++ -std=c++17 -Wall -I../src power_button_test.cpp -o "$T/pb"
 "$T/pb"
+g++ -std=c++17 -Wall -I../src ota_manifest_test.cpp ../src/ota_manifest.cpp -o "$T/ota"
+"$T/ota"
 rm -rf "$T"

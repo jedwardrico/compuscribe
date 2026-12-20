@@ -26,6 +26,7 @@ Settings parseSettings(const std::string &text) {
     if (key == "wifi_ssid") st.wifiSsid = val;
     else if (key == "wifi_password") st.wifiPassword = val;
     else if (key == "timezone") st.timezone = val.empty() ? "UTC0" : val;
+    else if (key == "update_url") { if (!val.empty()) st.updateUrl = val; }
     else if (key == "cloud_provider") st.cloudProvider = val;
     else if (key == "cloud_folder") st.cloudFolder = val.empty() ? "CompuScribe" : val;
     else if (key == "cloud_client_id") st.cloudClientId = val;
