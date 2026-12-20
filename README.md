@@ -82,6 +82,20 @@ board's flash. The board has no battery-backed clock, so it sets the time over
 Wi-Fi at boot (see Settings); until then file dates are blank. "Most recent first"
 uses `/recent.txt`, not file times.
 
+## Firmware updates
+
+Press **Ctrl+G** to check for a newer firmware and install it over Wi-Fi, with no USB
+cable. It uses the same `wifi_ssid` / `wifi_password` as the clock and cloud backup,
+and saves your open document first. It needs at least 30 % battery (or the charger
+connected), installs only a higher build number than the one running, and checks the
+download before switching to it, so a failed download leaves the current firmware
+in place. Your documents are not touched. If a new build keeps failing to start, the
+board goes back to the previous one by itself.
+
+The first build with this feature has to be flashed over USB; after that, updates
+come from the project's latest GitHub release. Publishing releases, the result
+messages and the limits are in [docs/FIRMWARE_UPDATES.md](docs/FIRMWARE_UPDATES.md).
+
 ## Settings (Wi-Fi time sync)
 
 Copy `config.example.txt` to `data/config.txt`, fill in your network name, password
