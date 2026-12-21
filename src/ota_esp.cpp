@@ -89,7 +89,7 @@ static UpdateResult download(const UpdateManifest &m, const esp_partition_t *par
   while (total < m.size && error.empty()) {
     size_t avail = stream->available();
     if (avail == 0) {
-      if (!http.connected() || millis() - lastData > DOWNLOAD_STALL_MS) error = "download stalled";
+      if (!http.connected() || millis() - lastData > DOWNLOAD_STALL_MS) error = "download stalled after " + std::to_string(total) + " of " + std::to_string(m.size) + " bytes";
       delay(5);
       continue;
     }
@@ -101,7 +101,7 @@ static UpdateResult download(const UpdateManifest &m, const esp_partition_t *par
     mbedtls_sha256_update(&sha, buf, n);
     if (esp_ota_write(handle, buf, n) != ESP_OK) error = "flash write failed";
     total += n;
-    if (total % (64 * 1024) < (size_t)n) Serial.printf("Update: %u / %u bytes\n", (unsigned)total, (unsigned)m.size);
+    if ((total - n) / (32 * 1024) != total / (32 * 1024)) Serial.printf("Update: %u / %u bytes\n", (unsigned)total, (unsigned)m.size);
   }
   http.end();
 
