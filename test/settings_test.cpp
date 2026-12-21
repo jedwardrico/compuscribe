@@ -35,12 +35,6 @@ int main() {
   CHECK(!parseSettings("cloud_url=https://x.example/").hasCloud());
   CHECK(!parseSettings("wifi_ssid=n").hasCloud());
 
-  // update_url: defaults to the project's GitHub release, can be overridden, empty keeps the default
-  Settings g = parseSettings("");
-  CHECK(g.updateUrl.compare(0, 8, "https://") == 0);
-  CHECK(parseSettings("update_url=https://example.com/m.txt").updateUrl == "https://example.com/m.txt");
-  CHECK(parseSettings("update_url=").updateUrl == g.updateUrl);
-
   if (fails) { printf("%d failure(s)\n", fails); return 1; }
   printf("settings: OK\n");
   return 0;

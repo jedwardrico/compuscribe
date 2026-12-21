@@ -26,22 +26,6 @@ void BleKeyboard::begin(const char *nameFilter) {
   Serial.printf("BLE: ready, %d bond(s) stored\n", NimBLEDevice::getNumBonds());
 }
 
-void BleKeyboard::end() {
-  if (!NimBLEDevice::isInitialized()) return;
-  NimBLEDevice::getScan()->stop();
-  NimBLEDevice::deinit(true);  // also disconnects and frees the client
-  client_ = nullptr;
-  haveTarget_ = false;
-  connected_ = false;
-  scanning_ = false;
-  disconnected_ = true;  // lets the caller release held keys
-  if (queue_) {
-    vQueueDelete(queue_);
-    queue_ = nullptr;
-  }
-  Serial.println("BLE: stopped");
-}
-
 void BleKeyboard::forgetBonds() {
   NimBLEDevice::deleteAllBonds();
   Serial.println("BLE: bonds cleared");

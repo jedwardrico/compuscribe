@@ -28,8 +28,6 @@ class BleKeyboard : public NimBLEClientCallbacks, public NimBLEScanCallbacks {
   // nameFilter: substring of the keyboard's BLE name (e.g. "Keychron"). A bonded
   // device is accepted whatever it is called. Empty string = any HID device.
   void begin(const char *nameFilter);
-  // Shut BLE down completely (frees the radio for a long Wi-Fi transfer). begin() starts it again.
-  void end();
   // Call every loop: starts scans, connects, reconnects.
   void loop();
   bool connected() const { return connected_; }
