@@ -11,6 +11,15 @@ extern const uint8_t rootca_crt_bundle_end[] asm("_binary_x509_crt_bundle_end");
 static const uint32_t WIFI_TIMEOUT_MS = 15000;
 static const uint32_t HTTP_TIMEOUT_MS = 20000;
 
+// The router's DNS sometimes fails right after joining (DNS error -54). Pin public
+// resolvers behind the router's, keeping the DHCP address, so a retry can succeed.
+static void useFallbackDns() {
+  IPAddress gw = WiFi.gatewayIP();
+  WiFi.config(WiFi.localIP(), gw, WiFi.subnetMask(), IPAddress(1, 1, 1, 1), IPAddress(8, 8, 8, 8));
+  Serial.println("Cloud: using fallback DNS 1.1.1.1 / 8.8.8.8");
+  delay(300);
+}
+
 bool EspHttp::connect(std::string &error) {
   for (int attempt = 0; attempt < 2; attempt++) {  // the first join after re-enabling the radio can time out
     Serial.printf("Cloud: joining Wi-Fi '%s'...\n", s_.wifiSsid.c_str());
@@ -18,7 +27,20 @@ bool EspHttp::connect(std::string &error) {
     WiFi.mode(WIFI_STA);
     WiFi.begin(s_.wifiSsid.c_str(), s_.wifiPassword.c_str());
     while (WiFi.status() != WL_CONNECTED && millis() - start <= WIFI_TIMEOUT_MS) delay(100);
-    if (WiFi.status() == WL_CONNECTED) return true;
+    if (WiFi.status() == WL_CONNECTED) {
+      // Check name lookup now rather than discovering a dead DNS in the middle of a TLS
+      // connect (which only fails after ~18 s). If the router's DNS does not answer, use
+      // public resolvers from the start.
+      IPAddress ip;
+      if (WiFi.hostByName("github.com", ip) != 1) {
+        delay(500);
+        if (WiFi.hostByName("github.com", ip) != 1) {
+          Serial.println("Cloud: DNS lookup failed after joining");
+          useFallbackDns();
+        }
+      }
+      return true;
+    }
     disconnect();
     delay(500);
   }
@@ -29,15 +51,6 @@ bool EspHttp::connect(std::string &error) {
 void EspHttp::disconnect() {
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
-}
-
-// The router's DNS sometimes fails right after joining (DNS error -54). Pin public
-// resolvers behind the router's, keeping the DHCP address, so a retry can succeed.
-static void useFallbackDns() {
-  IPAddress gw = WiFi.gatewayIP();
-  WiFi.config(WiFi.localIP(), gw, WiFi.subnetMask(), IPAddress(1, 1, 1, 1), IPAddress(8, 8, 8, 8));
-  Serial.println("Cloud: using fallback DNS 1.1.1.1 / 8.8.8.8");
-  delay(300);
 }
 
 HttpResponse EspHttp::send(const HttpRequest &req) {
