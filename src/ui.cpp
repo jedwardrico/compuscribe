@@ -105,7 +105,7 @@ static void drawBrowser(uint8_t *f, const Editor &ed) {
       std::string name = it.name.size() > 29 ? it.name.substr(0, 28) + "~" : it.name;
       drawText(f, F_TEXT, 10, y, marker + " " + name);
       std::string w = thousands(it.words) + (it.words == 1 ? " word" : " words");
-      drawText(f, F_STATUS, 545, y + 5, it.date);
+      drawText(f, F_STATUS, 535, y + 5, it.date);
       drawRightAligned(f, F_STATUS, SCREEN_W - 22 - 150, y + 5, shortDuration(it.totalSecs));
       drawRightAligned(f, F_STATUS, SCREEN_W - 22, y + 5, w);
     }
