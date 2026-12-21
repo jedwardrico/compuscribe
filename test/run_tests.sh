@@ -43,4 +43,6 @@ g++ -std=c++17 -Wall -I../src cloud_providers_test.cpp ../src/cloud_providers.cp
 "$T/cp"
 g++ -std=c++17 -Wall -I../src power_button_test.cpp -o "$T/pb"
 "$T/pb"
+g++ -std=c++17 -Wall -I../src -I. usb_transfer_server.cpp ../src/usb_transfer.cpp ../src/doc_store.cpp ../src/textfmt.cpp -o "$T/usbsrv"
+python3 -I usb_transfer_test.py "$T/usbsrv" "$T/usbroot"
 rm -rf "$T"

@@ -73,6 +73,12 @@ bool DocStore::saveDoc(const std::string &name, const std::vector<std::string> &
   return ok;
 }
 
+bool DocStore::importDoc(const std::string &name, const std::string &data) {
+  bool ok = fs_.writeFileAtomic(docPath(name), data);
+  if (ok) touchRecent(name);
+  return ok;
+}
+
 bool DocStore::removeDoc(const std::string &name) {
   forgetRecent(name);
   return fs_.removeFile(docPath(name));

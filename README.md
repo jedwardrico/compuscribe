@@ -75,11 +75,32 @@ pages, they do not move a cursor); **Ctrl+B/I/U** bold, italic, underline;
 **Ctrl+S** save (asks for a name the first time), **Ctrl+R** rename, **Ctrl+O** open
 (Up/Down choose, Shift = a page, Enter open, Delete then y/n, Esc cancel),
 **Ctrl+N** new file, **Ctrl+E** back up saved files to the cloud (Dropbox, Google Drive or WebDAV, see
-[docs/CLOUD_BACKUP.md](docs/CLOUD_BACKUP.md)), **Ctrl+Esc** power down (save, show a message, deep sleep;
+[docs/CLOUD_BACKUP.md](docs/CLOUD_BACKUP.md)), **Ctrl+T** copy documents to or from a PC over USB (see below), **Ctrl+Esc** power down (save, show a message, deep sleep;
 press RESET to start again). Documents are Markdown files in `/documents` on the
 board's flash. The board has no battery-backed clock, so it sets the time over
 Wi-Fi at boot (see Settings); until then file dates are blank. "Most recent first"
 uses `/recent.txt`, not file times.
+
+## Copying files over USB
+
+Press **Ctrl+T** (the open document is saved, typing pauses and the screen says
+"USB transfer"), then on the PC, with the board plugged in:
+
+```
+pip install pyserial
+python3 tools/usb_transfer.py list
+python3 tools/usb_transfer.py pull backup/              # every document into a folder
+python3 tools/usb_transfer.py get "Chapter 1.md"
+python3 tools/usb_transfer.py put notes.md              # upload (CRLF is converted)
+python3 tools/usb_transfer.py rm "Chapter 1.md"
+```
+
+Press **Esc** on the keyboard (or run `usb_transfer.py done`) to go back to typing.
+Only `/documents/*.md` can be reached. It uses the board's existing USB serial port,
+so there is nothing to flash differently and no `uploadfs` is needed. If a transfer
+replaces or deletes the open document, the editor reloads it. The protocol is described
+in `src/usb_transfer.h`. Like the rest of the board code it has not been tried on the
+hardware yet; the protocol and the PC tool are tested together on a PC.
 
 ## Settings (Wi-Fi time sync)
 
