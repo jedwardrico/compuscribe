@@ -1,5 +1,7 @@
 #include "cloud_http_esp.h"
 
+#include "wifi_radio.h"
+
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -54,11 +56,7 @@ bool EspHttp::connect(std::string &error) {
     Serial.printf("Cloud: joining Wi-Fi '%s'...\n", s_.wifiSsid.c_str());
     uint32_t start = millis();
     WiFi.mode(WIFI_STA);
-    WiFi.setSleep(false);  // power-save adds latency and drops on a marginal link; transfers are short
-    // Some ESP32-S3 boards lose packets at full transmit power (weak supply or detuned
-    // antenna: the router keeps resending, "CCMP replay" in the log). 8.5 dBm worked at
-    // close range; 15 dBm is being tried for more range. Full power did not work.
-    WiFi.setTxPower(WIFI_POWER_15dBm);
+    wifiRadioSetup();
     WiFi.begin(s_.wifiSsid.c_str(), s_.wifiPassword.c_str());
     while (WiFi.status() != WL_CONNECTED && millis() - start <= WIFI_TIMEOUT_MS) delay(100);
     if (WiFi.status() == WL_CONNECTED) {
