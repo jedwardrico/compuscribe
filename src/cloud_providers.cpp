@@ -49,7 +49,7 @@ bool WebDavUploader::begin(std::string &error) {
     return false;
   }
   if (base_.back() != '/') base_ += '/';
-  if (!http_.connect(error)) return false;
+  if (!http_.connect(base_, error)) return false;
 
   // Make sure the folder exists. 201 = created; 405 (or 301/302/200) = already there.
   // A missing parent folder (409) shows up on the first upload.
@@ -89,7 +89,7 @@ bool WebDavUploader::put(const std::string &name, const std::string &data, std::
 // --- Dropbox ---------------------------------------------------------------
 
 bool DropboxUploader::begin(std::string &error) {
-  if (!http_.connect(error)) return false;
+  if (!http_.connect("https://api.dropboxapi.com/", error)) return false;
   // Dropbox apps using the PKCE flow have no secret, so none is sent.
   Form f;
   f.add("grant_type", "refresh_token").add("refresh_token", s_.cloudRefreshToken).add("client_id", s_.cloudClientId);
@@ -134,7 +134,7 @@ std::string GoogleDriveUploader::findId(const std::string &query, bool &ok, std:
 }
 
 bool GoogleDriveUploader::begin(std::string &error) {
-  if (!http_.connect(error)) return false;
+  if (!http_.connect("https://oauth2.googleapis.com/", error)) return false;
   Form f;
   f.add("grant_type", "refresh_token")
       .add("refresh_token", s_.cloudRefreshToken)

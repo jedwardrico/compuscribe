@@ -29,13 +29,16 @@ static void logLink() {
                 WiFi.gatewayIP().toString().c_str(), WiFi.dnsIP(0).toString().c_str(), WiFi.dnsIP(1).toString().c_str());
 }
 
-// After a network-level failure: separate DNS, TCP and TLS problems for the host in `url`.
-static void diagnose(const std::string &url) {
+static std::string hostOf(const std::string &url) {
   size_t s = url.find("://");
   std::string rest = url.substr(s == std::string::npos ? 0 : s + 3);
+  return rest.substr(0, rest.find_first_of("/:?"));
+}
+
+// After a network-level failure: separate DNS, TCP and TLS problems for the host in `url`.
+static void diagnose(const std::string &url) {
   bool https = url.compare(0, 8, "https://") == 0;
-  size_t e = rest.find_first_of("/:");
-  std::string host = rest.substr(0, e);
+  std::string host = hostOf(url);
   logLink();
   IPAddress ip;
   uint32_t t = millis();
@@ -51,7 +54,8 @@ static void diagnose(const std::string &url) {
   tcp.stop();
 }
 
-bool EspHttp::connect(std::string &error) {
+bool EspHttp::connect(const std::string &probeUrl, std::string &error) {
+  std::string probeHost = hostOf(probeUrl);
   for (int attempt = 0; attempt < 2; attempt++) {  // the first join after re-enabling the radio can time out
     Serial.printf("Cloud: joining Wi-Fi '%s'...\n", s_.wifiSsid.c_str());
     uint32_t start = millis();
@@ -65,9 +69,9 @@ bool EspHttp::connect(std::string &error) {
       // connect (which only fails after ~18 s). If the router's DNS does not answer, use
       // public resolvers from the start.
       IPAddress ip;
-      if (WiFi.hostByName("github.com", ip) != 1) {
+      if (WiFi.hostByName(probeHost.c_str(), ip) != 1) {
         delay(500);
-        if (WiFi.hostByName("github.com", ip) != 1) {
+        if (WiFi.hostByName(probeHost.c_str(), ip) != 1) {
           Serial.println("Cloud: DNS lookup failed after joining");
           useFallbackDns();
         }
