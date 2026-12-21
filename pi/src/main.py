@@ -596,6 +596,7 @@ def console_message_set(msg):
 def show_shutdown_message(msg):
     display_draw.rectangle((0, 0, SCREEN_W, SCREEN_H), fill=255)  # Clear display
     display_draw.text(((SCREEN_W - font24.getlength(msg)) // 2, SCREEN_H // 2), msg, font=font24, fill=0)
+    epd.init()  # leave partial mode: a full-screen refresh clears ghosting for a clean message
     epd.display(epd.getbuffer(display_image))
 
 def power_down(msg):
