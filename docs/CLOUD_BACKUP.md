@@ -120,9 +120,10 @@ unencrypted. A self-signed certificate is refused.
 - **`[Offline]` / `[Failed] ... read Timeout`, and `CCMP replay detected` in the serial
   log, even with good signal.** The board's radio was losing packets at full transmit
   power (one FeatherS3 did this while other boards on the same router were fine). The
-  firmware therefore sets the transmit power to 15 dBm for every Wi-Fi join
-  (`wifiRadioSetup()` in `src/wifi_radio.h`). If it still fails, try `WIFI_POWER_8_5dBm`;
-  if the board is far from the router and cannot connect, try `WIFI_POWER_17dBm`. Also try
+  firmware therefore sets the transmit power to 8.5 dBm for every Wi-Fi join
+  (`wifiRadioSetup()` in `src/wifi_radio.h`). If the board is far from the router and
+  cannot connect, raise it to `WIFI_POWER_15dBm` (it worked on a FeatherS3 at 10 feet, with
+  an occasional retry). Also try
   a different USB cable or supply, and keep the antenna end of the board clear of the
   display, battery and metal.
 - After a failed request the serial log shows the Wi-Fi signal, channel and DNS servers,
