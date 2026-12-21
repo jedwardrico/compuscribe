@@ -114,9 +114,14 @@ def open_port(name):
         sys.exit("This needs pyserial: pip install pyserial")
     if not name:
         # 0x303A is Espressif's USB vendor id (the FeatherS3's native USB)
-        found = [p.device for p in list_ports.comports() if p.vid == 0x303A]
+        ports = list_ports.comports()
+        found = [p.device for p in ports if p.vid == 0x303A]
+        if not found:  # fall back to any USB serial port (macOS: /dev/cu.usbmodem*, Linux: ttyACM*)
+            found = [p.device for p in ports if "usbmodem" in p.device or "ttyACM" in p.device]
         if len(found) != 1:
-            sys.exit("Could not pick the board's port (%d candidates); use --port" % len(found))
+            sys.exit("Could not pick the board's port (%d candidates; all ports: %s).\n"
+                     "Use --port, e.g. --port /dev/cu.usbmodem1101"
+                     % (len(found), ", ".join(p.device for p in ports) or "none"))
         name = found[0]
     return serial.Serial(name, 115200, timeout=5)
 

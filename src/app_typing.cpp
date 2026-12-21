@@ -152,6 +152,7 @@ static void serialWriteAll(const std::string &s) {
 static Redraw runTransfer() {
   UsbTransfer xfer(storage, docs);
   ui::renderSplash(epd.frame(), "USB transfer. Esc to finish");
+  epd.init();  // leave partial mode: a full refresh is needed to draw a whole new screen
   epd.display();
   while (Serial.available()) Serial.read();
   bool done = false;
