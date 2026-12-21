@@ -83,24 +83,25 @@ uses `/recent.txt`, not file times.
 
 ## Copying files over USB
 
-Press **Ctrl+T** (the open document is saved, typing pauses and the screen says
-"USB transfer"), then on the PC, with the board plugged in:
+Plug the board into a computer and press **Ctrl+T**. The open document is saved, typing
+pauses, the screen says "USB drive ready", and a drive called **COMPUSCRIBE** appears
+(Finder on a Mac, Explorer on Windows) holding your documents as `.md` files. Copy files
+off it, drag new ones on, rename or delete them, then **eject** it (Finder: the eject
+button next to COMPUSCRIBE) or press **Esc** on the keyboard. The board then applies what
+you did: files added or changed on the drive become documents, files you deleted are
+deleted, and typing resumes. Eject first rather than pulling the cable or pressing Esc
+while the computer is still writing.
 
-```
-pip install pyserial
-python3 tools/usb_transfer.py list
-python3 tools/usb_transfer.py pull backup/              # every document into a folder
-python3 tools/usb_transfer.py get "Chapter 1.md"
-python3 tools/usb_transfer.py put notes.md              # upload (CRLF is converted)
-python3 tools/usb_transfer.py rm "Chapter 1.md"
-```
+Only top-level `.md` files count; folders, `.DS_Store`, `._` files and other file types
+are ignored, and names are cleaned the way Save As does (for example `Notes (1).md`
+becomes `Notes _1_.md`). If the computer formats the drive again, nothing is applied.
+The drive is a 4 MB copy held in memory, so documents totalling more than that do not
+fit (Ctrl+T then shows `[USB failed]`).
 
-Press **Esc** on the keyboard (or run `usb_transfer.py done`) to go back to typing.
-Only `/documents/*.md` can be reached. It uses the board's existing USB serial port,
-so there is nothing to flash differently and no `uploadfs` is needed. If a transfer
-replaces or deletes the open document, the editor reloads it. The protocol is described
-in `src/usb_transfer.h`. Like the rest of the board code it has not been tried on the
-hardware yet; the protocol and the PC tool are tested together on a PC.
+This needs the board's own USB stack (`ARDUINO_USB_MODE=0` in `platformio.ini`). If the
+upload port is missing after flashing, hold BOOT, tap RESET, release BOOT, then upload.
+Like the rest of the board code it has not been tried on the hardware yet; the disk
+image code is tested on a PC against an independent FAT implementation (pyfatfs).
 
 ## Settings (Wi-Fi time sync)
 

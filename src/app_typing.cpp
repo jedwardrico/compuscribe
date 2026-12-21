@@ -22,7 +22,7 @@
 #include "storage_littlefs.h"
 #include "time_sync.h"
 #include "ui.h"
-#include "usb_transfer.h"
+#include "usb_drive_esp.h"
 
 static const char *KEYBOARD_NAME = "Keychron";   // substring of the BLE name
 static const int INPUT_STRIP_ROWS = 240;         // bottom rows refreshed while typing
@@ -135,26 +135,20 @@ static Redraw runBackup() {
   return Redraw::Display;
 }
 
-// Write everything to the USB serial port, waiting if its buffer is full.
-static void serialWriteAll(const std::string &s) {
-  size_t off = 0;
-  uint32_t t0 = millis();
-  while (off < s.size() && millis() - t0 < 5000) {
-    size_t n = Serial.write((const uint8_t *)s.data() + off, s.size() - off);
-    if (n) { off += n; t0 = millis(); }
-    else delay(1);
-  }
-}
-
-// Ctrl+T: let a PC list, download, upload and delete documents over the USB cable
-// (tools/usb_transfer.py). Typing is paused until Esc on the keyboard, a long press
-// of the power button, or BYE from the PC. Nothing is printed to the serial log meanwhile.
+// Ctrl+T: show the documents to the computer as a USB drive ("COMPUSCRIBE"). Typing is
+// paused until the computer ejects the drive, Esc on the keyboard, or a long press of
+// the power button. Then whatever was added, changed or deleted on the drive is applied
+// to the documents.
 static Redraw runTransfer() {
-  UsbTransfer xfer(storage, docs);
-  ui::renderSplash(epd.frame(), "USB transfer. Esc to finish");
+  std::string err;
+  if (!usbDriveStart(storage, err)) {
+    Serial.printf("USB drive: %s\n", err.c_str());
+    editor.showMessage("[USB failed]");
+    return Redraw::Display;
+  }
+  ui::renderSplash(epd.frame(), "USB drive ready. Eject it on the computer, or press Esc, when done");
   epd.init();  // leave partial mode: a full refresh is needed to draw a whole new screen
   epd.display();
-  while (Serial.available()) Serial.read();
   bool done = false;
   while (!done) {
     ble.loop();
@@ -167,21 +161,14 @@ static Redraw runTransfer() {
     for (const KeyEvent &e : events)
       if (e.type == KeyType::Escape && !(e.mods & MOD_CTRL)) done = true;
     if (button.update(buttonDown(), millis()) == ButtonEvent::LongPress) done = true;
-
-    uint8_t buf[256];
-    std::string out;
-    int avail;
-    while ((avail = Serial.available()) > 0) {
-      size_t n = Serial.readBytes(buf, avail < (int)sizeof buf ? avail : sizeof buf);
-      xfer.feed(buf, n, out);
-      if (xfer.finished()) break;
-    }
-    if (!out.empty()) serialWriteAll(out);
-    if (xfer.finished()) done = true;
-    delay(1);
+    if (usbDriveEjected()) done = true;
+    delay(5);
   }
-  if (xfer.changed()) editor.reloadAfterTransfer();
-  editor.showMessage(xfer.changed() ? "[Transferred]" : "[USB done]");
+  usbdrive::Result res = usbDriveStop(storage, docs);
+  Serial.printf("USB drive: %s added %d, updated %d, removed %d, skipped %d\n", res.ok ? "done" : res.error.c_str(),
+                res.added, res.updated, res.removed, res.skipped);
+  if (res.added || res.updated || res.removed) editor.reloadAfterTransfer();
+  editor.showMessage(!res.ok ? "[USB error]" : (res.added || res.updated || res.removed) ? "[Copied]" : "[USB done]");
   return Redraw::DisplayFull;  // the splash picture is on the panel
 }
 
