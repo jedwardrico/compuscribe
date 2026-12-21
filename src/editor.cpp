@@ -10,7 +10,31 @@ void Editor::begin() {
   doc_ = docs_.loadCurrentName();
   scroll_ = 1;
   mode_ = Mode::Edit;
+  startSession(docs_.loadTimes(doc_));
+}
+
+// A new session starts every time a file is opened (or the device starts): the session
+// clock restarts, and the file's earlier total is what the new session adds to.
+void Editor::startSession(const DocStore::WriteTime &earlier) {
+  baseTimes_ = earlier;
   sessionStartMs_ = nowMs_();
+  sessionActiveMs_ = 0;
+  haveLastKey_ = false;
+}
+
+DocStore::WriteTime Editor::currentTimes() const {
+  DocStore::WriteTime t;
+  t.totalSecs = baseTimes_.totalSecs + sessionSecs();
+  t.activeSecs = activeSeconds();
+  return t;
+}
+
+// Count the time between two keystrokes as typing time, unless the pause was long.
+void Editor::noteTyping() {
+  uint32_t now = nowMs_();
+  if (haveLastKey_ && now - lastKeyMs_ <= ACTIVE_GAP_MS) sessionActiveMs_ += now - lastKeyMs_;
+  lastKeyMs_ = now;
+  haveLastKey_ = true;
 }
 
 int Editor::currentPage() const {
@@ -18,12 +42,14 @@ int Editor::currentPage() const {
   return p < 1 ? 1 : p;
 }
 
-std::string Editor::sessionTime() const {
-  uint32_t secs = (nowMs_() - sessionStartMs_) / 1000;
+static std::string hms(uint32_t secs) {
   char buf[16];
   snprintf(buf, sizeof buf, "%02u:%02u:%02u", (unsigned)(secs / 3600), (unsigned)(secs % 3600 / 60), (unsigned)(secs % 60));
   return buf;
 }
+
+std::string Editor::sessionTime() const { return hms(sessionSecs()); }
+std::string Editor::totalTime() const { return hms(baseTimes_.totalSecs + sessionSecs()); }
 
 void Editor::currentInput(std::string &text, size_t &cursor) const {
   if (mode_ == Mode::Prompt) {
@@ -40,6 +66,7 @@ void Editor::currentInput(std::string &text, size_t &cursor) const {
 void Editor::saveCurrent() {
   docs_.saveWorking(text_.lines());
   if (!doc_.empty()) docs_.saveDoc(doc_, text_.docLines());
+  docs_.saveTimes(doc_, currentTimes());  // "" = text with no name yet
 }
 
 void Editor::setCurrent(const std::string &name) {
@@ -49,8 +76,16 @@ void Editor::setCurrent(const std::string &name) {
 
 // Save the current text before replacing it. Unnamed text gets a made-up name.
 void Editor::archiveCurrent() {
-  if (!doc_.empty()) saveCurrent();
-  else if (!text_.lines().empty() || !text_.input().empty()) docs_.saveDoc(docs_.newArchiveName(), text_.docLines());
+  if (!doc_.empty()) {
+    saveCurrent();
+  } else {
+    if (!text_.lines().empty() || !text_.input().empty()) {
+      std::string name = docs_.newArchiveName();
+      docs_.saveDoc(name, text_.docLines());
+      docs_.saveTimes(name, currentTimes());
+    }
+    docs_.forgetTimes("");
+  }
 }
 
 Redraw Editor::endModal(const char *msg) {
@@ -65,7 +100,7 @@ Redraw Editor::openDocument(const std::string &name) {
   scroll_ = 1;
   setCurrent(name);
   docs_.saveWorking(text_.lines());
-  sessionStartMs_ = nowMs_();
+  startSession(docs_.loadTimes(name));
   mode_ = Mode::Edit;
   console_ = "[Opened]";
   return Redraw::DisplayFull;
@@ -82,7 +117,8 @@ void Editor::startBrowser() {
   browse_.clear();
   for (auto &n : docs_.listDocuments()) {
     DocStore::Info info = docs_.docInfo(n);
-    browse_.push_back({n, info.date, info.words});
+    uint32_t secs = (n == doc_) ? currentTimes().totalSecs : docs_.loadTimes(n).totalSecs;
+    browse_.push_back({n, info.date, info.words, secs});
   }
   browseIndex_ = 0;
   confirmDelete_ = false;
@@ -102,6 +138,7 @@ Redraw Editor::finishPrompt() {
   setCurrent(name);
   saveCurrent();
   if (!old.empty() && old != name && promptRename_) docs_.removeDoc(old);
+  if (old.empty()) docs_.forgetTimes("");  // the unnamed text's time now belongs to `name`
   return endModal("[Saved]");
 }
 
@@ -234,7 +271,7 @@ Redraw Editor::newDocument() {
   scroll_ = 1;
   setCurrent("");
   docs_.saveWorking(text_.lines());
-  sessionStartMs_ = nowMs_();
+  startSession(DocStore::WriteTime());
   console_ = "[New]";
   armMessageClear();
   return Redraw::DisplayFull;  // clean slate: a full refresh clears the old page
@@ -243,6 +280,8 @@ Redraw Editor::newDocument() {
 Redraw Editor::editKey(const KeyEvent &e) {
   if (e.mods & MOD_CTRL) return ctrlKey(e);
   if (e.mods & (MOD_ALT | MOD_GUI)) return Redraw::None;
+  if (e.type == KeyType::Char || e.type == KeyType::Tab || e.type == KeyType::Backspace || e.type == KeyType::Enter)
+    noteTyping();
   bool linesChanged = false;
   switch (e.type) {
     case KeyType::Char: linesChanged = text_.typeChar(e.ch); break;

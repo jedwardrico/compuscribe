@@ -81,6 +81,7 @@ bool DocStore::importDoc(const std::string &name, const std::string &data) {
 
 bool DocStore::removeDoc(const std::string &name) {
   forgetRecent(name);
+  forgetTimes(name);
   return fs_.removeFile(docPath(name));
 }
 
@@ -147,6 +148,54 @@ DocStore::Info DocStore::docInfo(const std::string &name) {
   }
   return info;
 }
+
+// /times.txt: one "name<TAB>total<TAB>active" line per document (seconds).
+static bool parseTimes(const std::string &line, std::string &name, DocStore::WriteTime &t) {
+  size_t a = line.find('\t');
+  if (a == std::string::npos) return false;
+  size_t b = line.find('\t', a + 1);
+  if (b == std::string::npos) return false;
+  name = line.substr(0, a);
+  t.totalSecs = (uint32_t)strtoul(line.substr(a + 1, b - a - 1).c_str(), nullptr, 10);
+  t.activeSecs = (uint32_t)strtoul(line.substr(b + 1).c_str(), nullptr, 10);
+  return true;
+}
+
+DocStore::WriteTime DocStore::loadTimes(const std::string &name) {
+  for (auto &l : readNameList(fs_, "/times.txt")) {
+    std::string n;
+    WriteTime t;
+    if (parseTimes(l, n, t) && n == name) return t;
+  }
+  return WriteTime();
+}
+
+// Replace (or, with `t` null, remove) the entry for `name`.
+static void rewriteTimes(Storage &fs, const std::string &name, const DocStore::WriteTime *t) {
+  std::string data;
+  bool found = false, changed = false;
+  for (auto &l : readNameList(fs, "/times.txt")) {
+    std::string n;
+    DocStore::WriteTime old;
+    if (!parseTimes(l, n, old)) continue;
+    if (n == name) {
+      found = true;
+      if (!t) { changed = true; continue; }
+      if (old.totalSecs != t->totalSecs || old.activeSecs != t->activeSecs) changed = true;
+      data += n + '\t' + std::to_string(t->totalSecs) + '\t' + std::to_string(t->activeSecs) + '\n';
+    } else {
+      data += l + '\n';
+    }
+  }
+  if (t && !found) {
+    data += name + '\t' + std::to_string(t->totalSecs) + '\t' + std::to_string(t->activeSecs) + '\n';
+    changed = true;
+  }
+  if (changed) fs.writeFileAtomic("/times.txt", data);
+}
+
+void DocStore::saveTimes(const std::string &name, const WriteTime &t) { rewriteTimes(fs_, name, &t); }
+void DocStore::forgetTimes(const std::string &name) { rewriteTimes(fs_, name, nullptr); }
 
 void DocStore::rememberCurrent(const std::string &name) { fs_.writeFileAtomic("/current_doc.txt", name); }
 

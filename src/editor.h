@@ -41,6 +41,7 @@ class Editor {
   struct BrowseItem {
     std::string name, date;
     size_t words;
+    uint32_t totalSecs;  // total writing time (including this session, for the open file)
   };
 
   Editor(DocStore &docs, std::function<uint32_t()> nowMs) : docs_(docs), nowMs_(nowMs) {}
@@ -57,7 +58,12 @@ class Editor {
   int totalPages() const { return text_.totalPages(); }
   int currentPage() const;
   const std::string &docName() const { return doc_; }   // "" = untitled
-  std::string sessionTime() const;                      // HH:MM:SS
+  std::string sessionTime() const;                      // HH:MM:SS since the file was opened
+  std::string totalTime() const;                        // HH:MM:SS: earlier sessions + this one
+  // Seconds spent typing (gaps over ACTIVE_GAP_MS do not count), all sessions + this one.
+  // Stored with the document but never shown.
+  uint32_t activeSeconds() const { return baseTimes_.activeSecs + (uint32_t)(sessionActiveMs_ / 1000); }
+  static constexpr uint32_t ACTIVE_GAP_MS = 10000;
   // text and cursor for the input line in the current mode
   void currentInput(std::string &text, size_t &cursor) const;
   const std::vector<BrowseItem> &browseItems() const { return browse_; }
@@ -91,6 +97,10 @@ class Editor {
   void startPrompt(bool rename, const std::string &label, const std::string &initial);
   void startBrowser();
   void saveCurrent();
+  uint32_t sessionSecs() const { return (nowMs_() - sessionStartMs_) / 1000; }
+  DocStore::WriteTime currentTimes() const;  // earlier sessions + this one
+  void startSession(const DocStore::WriteTime &earlier);
+  void noteTyping();
   void archiveCurrent();
   void setCurrent(const std::string &name);
   void armMessageClear() { clearAtMs_ = nowMs_() + 1000; clearArmed_ = true; }
@@ -103,6 +113,10 @@ class Editor {
   int scroll_ = 1;
   std::string console_;
   uint32_t sessionStartMs_ = 0;
+  DocStore::WriteTime baseTimes_;  // time from earlier sessions of the open document
+  uint64_t sessionActiveMs_ = 0;   // typing time this session
+  uint32_t lastKeyMs_ = 0;
+  bool haveLastKey_ = false;
   uint32_t clearAtMs_ = 0;
   bool clearArmed_ = false;
   bool stickyMessage_ = false;

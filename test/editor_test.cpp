@@ -170,6 +170,54 @@ int main() {
   press(ed3, KeyType::Escape, MOD_CTRL);
   CHECK(ed3.powerDownRequested());
 
+  // writing time: sessions add up per file, reopening restarts the session clock, and
+  // typing time (pauses over 10 s excluded) is kept separately
+  {
+    std::filesystem::remove_all(root + "_times");
+    HostStorage tfs(root + "_times");
+    DocStore td(tfs);
+    nowMs = 0;
+    Editor te(td, [] { return nowMs; });
+    te.begin();
+    typeStr(te, "a"); nowMs += 3000; typeStr(te, "b"); nowMs += 20000; typeStr(te, "c"); nowMs += 2000; typeStr(te, "d");
+    nowMs += 75000;  // 100 s in the file, 5 s of it typing
+    CHECK_EQ(te.sessionTime(), "00:01:40");
+    CHECK_EQ(te.totalTime(), "00:01:40");
+    CHECK(te.activeSeconds() == 5);
+    ctrl(te, 's'); typeStr(te, "tdoc"); press(te, KeyType::Enter);
+    CHECK(td.loadTimes("tdoc").totalSecs == 100 && td.loadTimes("tdoc").activeSecs == 5);
+    CHECK(td.loadTimes("").totalSecs == 0);
+    // power cycle: the session clock restarts, the total carries on
+    nowMs += 500000;
+    Editor te2(td, [] { return nowMs; });
+    te2.begin();
+    CHECK_EQ(te2.sessionTime(), "00:00:00");
+    CHECK_EQ(te2.totalTime(), "00:01:40");
+    nowMs += 60000; typeStr(te2, "x"); nowMs += 4000; typeStr(te2, "y");
+    CHECK_EQ(te2.sessionTime(), "00:01:04");
+    CHECK_EQ(te2.totalTime(), "00:02:44");
+    CHECK(te2.activeSeconds() == 9);
+    ctrl(te2, 's');
+    CHECK(td.loadTimes("tdoc").totalSecs == 164 && td.loadTimes("tdoc").activeSecs == 9);
+    // a new file starts at zero; reopening the old one restores its total
+    ctrl(te2, 'n');
+    CHECK_EQ(te2.totalTime(), "00:00:00");
+    ctrl(te2, 'o'); press(te2, KeyType::Enter);
+    CHECK_EQ(te2.docName(), "tdoc");
+    nowMs += 3600000;
+    ctrl(te2, 'o');  // the list shows total time, live for the open file
+    CHECK(te2.browseItems().size() == 1 && te2.browseItems()[0].totalSecs == 164 + 3600);
+    press(te2, KeyType::Escape);
+    nowMs -= 3600000;
+    CHECK_EQ(te2.sessionTime(), "00:00:00");
+    CHECK_EQ(te2.totalTime(), "00:02:44");
+    // rename moves the time; delete removes it
+    ctrl(te2, 'r'); for (int i = 0; i < 4; i++) press(te2, KeyType::Backspace); typeStr(te2, "renamed"); press(te2, KeyType::Enter);
+    CHECK(td.loadTimes("renamed").totalSecs == 164 && td.loadTimes("tdoc").totalSecs == 0);
+    td.removeDoc("renamed");
+    CHECK(td.loadTimes("renamed").totalSecs == 0);
+  }
+
   // archived text is named by date once the clock is set
   setenv("TZ", "UTC0", 1); tzset();
   DocStore clocked(fs);
