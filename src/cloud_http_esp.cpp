@@ -20,6 +20,35 @@ static void useFallbackDns() {
   delay(300);
 }
 
+// Print what the radio and resolver look like, so a failed upload says why.
+static void logLink() {
+  Serial.printf("Cloud: link RSSI %d dBm, channel %d, BSSID %s, IP %s, gateway %s, DNS %s / %s\n", WiFi.RSSI(),
+                WiFi.channel(), WiFi.BSSIDstr().c_str(), WiFi.localIP().toString().c_str(),
+                WiFi.gatewayIP().toString().c_str(), WiFi.dnsIP(0).toString().c_str(), WiFi.dnsIP(1).toString().c_str());
+}
+
+// After a network-level failure: separate DNS, TCP and TLS problems for the host in `url`.
+static void diagnose(const std::string &url) {
+  size_t s = url.find("://");
+  std::string rest = url.substr(s == std::string::npos ? 0 : s + 3);
+  bool https = url.compare(0, 8, "https://") == 0;
+  size_t e = rest.find_first_of("/:");
+  std::string host = rest.substr(0, e);
+  logLink();
+  IPAddress ip;
+  uint32_t t = millis();
+  int r = WiFi.hostByName(host.c_str(), ip);
+  Serial.printf("Cloud: diag DNS '%s': %s %s (%lu ms)\n", host.c_str(), r == 1 ? "ok" : "FAILED",
+                r == 1 ? ip.toString().c_str() : "", (unsigned long)(millis() - t));
+  if (r != 1) return;
+  WiFiClient tcp;
+  t = millis();
+  bool ok = tcp.connect(ip, https ? 443 : 80, 8000);
+  Serial.printf("Cloud: diag TCP %s:%d: %s (%lu ms)\n", ip.toString().c_str(), https ? 443 : 80, ok ? "ok" : "FAILED",
+                (unsigned long)(millis() - t));
+  tcp.stop();
+}
+
 bool EspHttp::connect(std::string &error) {
   for (int attempt = 0; attempt < 2; attempt++) {  // the first join after re-enabling the radio can time out
     Serial.printf("Cloud: joining Wi-Fi '%s'...\n", s_.wifiSsid.c_str());
@@ -29,6 +58,7 @@ bool EspHttp::connect(std::string &error) {
     WiFi.begin(s_.wifiSsid.c_str(), s_.wifiPassword.c_str());
     while (WiFi.status() != WL_CONNECTED && millis() - start <= WIFI_TIMEOUT_MS) delay(100);
     if (WiFi.status() == WL_CONNECTED) {
+      logLink();
       // Check name lookup now rather than discovering a dead DNS in the middle of a TLS
       // connect (which only fails after ~18 s). If the router's DNS does not answer, use
       // public resolvers from the start.
@@ -59,6 +89,7 @@ HttpResponse EspHttp::send(const HttpRequest &req) {
   if (res.code < 0) {  // network-level failure (DNS, TLS connect): retry once on public DNS
     useFallbackDns();
     res = sendOnce(req);
+    if (res.code < 0) diagnose(req.url);
   }
   return res;
 }
