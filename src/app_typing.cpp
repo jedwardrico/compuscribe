@@ -148,7 +148,12 @@ static Redraw runUpdate() {
   // A connected BLE keyboard shares the radio and starves a 1.5 MB Wi-Fi download, so
   // stop BLE for the update and bring it back afterwards.
   ble.end();
-  UpdateResult res = checkAndInstallUpdate(http, settings, battery.present(), battery.percent(), battery.charging());
+  auto progress = [](const std::string &msg) {
+    Serial.printf("Update: %s\n", msg.c_str());
+    editor.showMessage(msg);
+    redraw(Redraw::Display);
+  };
+  UpdateResult res = checkAndInstallUpdate(http, settings, battery.present(), battery.percent(), battery.charging(), progress);
   Serial.printf("Update: %s %s\n", res.message.c_str(), res.detail.c_str());
   if (!res.installed) ble.begin(KEYBOARD_NAME);
   if (res.installed) {
