@@ -62,7 +62,7 @@ static UpdateResult download(const UpdateManifest &m, const esp_partition_t *par
   mbedtls_sha256_init(&sha);
   mbedtls_sha256_starts(&sha, 0);
 
-  WiFiClient *stream = http.getStreamPtr();
+  auto *stream = http.getStreamPtr();  // NetworkClient* in Arduino-ESP32 3.x, WiFiClient* in 2.x
   uint8_t buf[1024];
   size_t total = 0;
   uint32_t lastData = millis();
