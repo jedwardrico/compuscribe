@@ -108,11 +108,18 @@ Redraw Editor::finishPrompt() {
 // --- keys ------------------------------------------------------------------
 
 Redraw Editor::onKey(const KeyEvent &e) {
+  // A sticky message (the sync result) stays until the next key press; that key
+  // press redraws the whole display so the message disappears.
+  bool hadSticky = stickyMessage_;
+  stickyMessage_ = false;
+  Redraw r;
   switch (mode_) {
-    case Mode::Prompt: return promptKey(e);
-    case Mode::Browse: return browseKey(e);
-    default: return editKey(e);
+    case Mode::Prompt: r = promptKey(e); break;
+    case Mode::Browse: r = browseKey(e); break;
+    default: r = editKey(e); break;
   }
+  if (hadSticky && (r == Redraw::None || r == Redraw::Input)) return Redraw::Display;
+  return r;
 }
 
 Redraw Editor::promptKey(const KeyEvent &e) {

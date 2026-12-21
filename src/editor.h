@@ -75,9 +75,9 @@ class Editor {
   // After a transfer changed documents: reload the open document from disk (the PC may
   // have replaced it), or carry on as unnamed text if the PC deleted it.
   void reloadAfterTransfer();
-  // Show a one-shot message (e.g. the backup result) at the next redraw; it clears
-  // itself a second later.
-  void showMessage(const std::string &msg) { console_ = msg; armMessageClear(); }
+  // Show a message (e.g. the backup result) at the next redraw. It stays on screen
+  // until the user presses a key.
+  void showMessage(const std::string &msg) { console_ = msg; clearArmed_ = false; stickyMessage_ = true; }
 
  private:
   Redraw editKey(const KeyEvent &e);
@@ -105,6 +105,7 @@ class Editor {
   uint32_t sessionStartMs_ = 0;
   uint32_t clearAtMs_ = 0;
   bool clearArmed_ = false;
+  bool stickyMessage_ = false;
   bool powerDown_ = false;
   bool backup_ = false;
   bool transfer_ = false;
