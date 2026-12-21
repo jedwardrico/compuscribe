@@ -41,6 +41,7 @@ class Editor {
   struct BrowseItem {
     std::string name, date;
     size_t words;
+    uint32_t totalSecs;  // total writing time (including this session, for the open file)
   };
 
   Editor(DocStore &docs, std::function<uint32_t()> nowMs) : docs_(docs), nowMs_(nowMs) {}

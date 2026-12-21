@@ -1,6 +1,7 @@
 #include "ui.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "gfx.h"
@@ -73,6 +74,15 @@ static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
   if (!label.empty()) drawRightAligned(f, F_SMALL, SCREEN_W - 22, nameY + F_NAME.ascent - F_SMALL.ascent, label, LABEL_BOLD);
 }
 
+// Writing time for the file list: "12h34m", or "34m" under an hour.
+static std::string shortDuration(uint32_t secs) {
+  uint32_t h = secs / 3600, m = secs % 3600 / 60;
+  char buf[24];
+  if (h) snprintf(buf, sizeof buf, "%uh%02um", (unsigned)h, (unsigned)m);
+  else snprintf(buf, sizeof buf, "%um", (unsigned)m);
+  return buf;
+}
+
 static void drawBrowser(uint8_t *f, const Editor &ed) {
   const int visible = Editor::BROWSE_ROWS;
   drawCentered(f, F_SMALL, SCREEN_W / 2.0f, TEXT_TOP,
@@ -91,9 +101,12 @@ static void drawBrowser(uint8_t *f, const Editor &ed) {
     if (i == idx && ed.browseConfirmDelete()) {
       drawText(f, F_TEXT, 10, y, marker + " " + it.name + "   delete? (y/n)");
     } else {
-      drawText(f, F_TEXT, 10, y, marker + " " + it.name);
+      // columns right to left: words, writing time, date; long names are cut to leave room
+      std::string name = it.name.size() > 29 ? it.name.substr(0, 28) + "~" : it.name;
+      drawText(f, F_TEXT, 10, y, marker + " " + name);
       std::string w = thousands(it.words) + (it.words == 1 ? " word" : " words");
-      drawText(f, F_STATUS, 580, y + 5, it.date);
+      drawText(f, F_STATUS, 545, y + 5, it.date);
+      drawRightAligned(f, F_STATUS, SCREEN_W - 22 - 150, y + 5, shortDuration(it.totalSecs));
       drawRightAligned(f, F_STATUS, SCREEN_W - 22, y + 5, w);
     }
   }

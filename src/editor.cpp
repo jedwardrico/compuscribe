@@ -117,7 +117,8 @@ void Editor::startBrowser() {
   browse_.clear();
   for (auto &n : docs_.listDocuments()) {
     DocStore::Info info = docs_.docInfo(n);
-    browse_.push_back({n, info.date, info.words});
+    uint32_t secs = (n == doc_) ? currentTimes().totalSecs : docs_.loadTimes(n).totalSecs;
+    browse_.push_back({n, info.date, info.words, secs});
   }
   browseIndex_ = 0;
   confirmDelete_ = false;

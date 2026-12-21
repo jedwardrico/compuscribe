@@ -204,6 +204,11 @@ int main() {
     CHECK_EQ(te2.totalTime(), "00:00:00");
     ctrl(te2, 'o'); press(te2, KeyType::Enter);
     CHECK_EQ(te2.docName(), "tdoc");
+    nowMs += 3600000;
+    ctrl(te2, 'o');  // the list shows total time, live for the open file
+    CHECK(te2.browseItems().size() == 1 && te2.browseItems()[0].totalSecs == 164 + 3600);
+    press(te2, KeyType::Escape);
+    nowMs -= 3600000;
     CHECK_EQ(te2.sessionTime(), "00:00:00");
     CHECK_EQ(te2.totalTime(), "00:02:44");
     // rename moves the time; delete removes it
