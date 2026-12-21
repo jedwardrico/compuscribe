@@ -30,5 +30,5 @@ void renderInput(uint8_t *frame, Editor &ed, const BatteryInfo &bat);
 void renderMessage(uint8_t *frame, const char *msg);
 // The power-down splash: a Christmas tree, a greeting and a small notice line.
 void renderSplash(uint8_t *frame, const char *line);
-std::string batteryLabel(const BatteryInfo &bat);  // "Bat 87%", "Bat 87%+", "LOW 12%" or ""
+std::string batteryLabel(const BatteryInfo &bat);  // "Bat 87%", "Charging 87%", "LOW 12%" or ""
 }  // namespace ui

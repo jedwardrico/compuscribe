@@ -254,8 +254,10 @@ void loop() {
 
   if (millis() - lastBatteryPoll > BATTERY_POLL_MS) {
     lastBatteryPoll = millis();
+    bool wasCharging = battery.charging();
     battery.poll();
     r = maxRedraw(r, checkBattery());
+    if (battery.charging() != wasCharging) r = maxRedraw(r, Redraw::Display);  // plugged/unplugged: update the panel
   }
 
   if (!buildConfirmed && millis() > CONFIRM_BUILD_MS) {
