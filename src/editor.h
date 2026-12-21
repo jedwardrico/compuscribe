@@ -69,9 +69,6 @@ class Editor {
   // True once after Ctrl+E: the app should run the cloud backup. The open document
   // has already been saved, and "[Syncing]" is queued as the message.
   bool takeBackupRequest() { bool r = backup_; backup_ = false; return r; }
-  // True once after Ctrl+G: the app should check for a firmware update. The open
-  // document has already been saved, and "[Checking]" is queued as the message.
-  bool takeUpdateRequest() { bool r = update_; update_ = false; return r; }
   // True once after Ctrl+T: the app should run the USB transfer. The open document
   // has already been saved.
   bool takeTransferRequest() { bool r = transfer_; transfer_ = false; return r; }
@@ -110,7 +107,6 @@ class Editor {
   bool clearArmed_ = false;
   bool powerDown_ = false;
   bool backup_ = false;
-  bool update_ = false;
   bool transfer_ = false;
   // prompt
   bool promptRename_ = false;

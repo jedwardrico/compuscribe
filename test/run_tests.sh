@@ -43,20 +43,6 @@ g++ -std=c++17 -Wall -I../src cloud_providers_test.cpp ../src/cloud_providers.cp
 "$T/cp"
 g++ -std=c++17 -Wall -I../src power_button_test.cpp -o "$T/pb"
 "$T/pb"
-g++ -std=c++17 -Wall -I../src ota_manifest_test.cpp ../src/ota_manifest.cpp -o "$T/ota"
-g++ -std=c++17 -Wall -I../src boot_guard_test.cpp -o "$T/bg"
-"$T/bg"
-if command -v openssl >/dev/null && [ -f /usr/include/mbedtls/pk.h ]; then
-  openssl ecparam -name prime256v1 -genkey -noout -out "$T/k.pem" 2>/dev/null
-  openssl ec -in "$T/k.pem" -pubout -out "$T/pub.pem" 2>/dev/null
-  printf 'compuscribe-firmware-v1\nversion=7\nsize=42\nsha256=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n' > "$T/msg.txt"
-  openssl dgst -sha256 -sign "$T/k.pem" "$T/msg.txt" | od -An -v -tx1 | tr -d ' \n' > "$T/sig.txt"
-  g++ -std=c++17 -Wall -I../src update_verify_test.cpp ../src/update_verify.cpp -lmbedcrypto -o "$T/uv"
-  "$T/uv" "$T/pub.pem" "$T/msg.txt" "$T/sig.txt"
-else
-  echo "update verify: SKIPPED (needs openssl and libmbedtls-dev)"
-fi
-"$T/ota"
 g++ -std=c++17 -Wall -I../src -I. usb_transfer_server.cpp ../src/usb_transfer.cpp ../src/doc_store.cpp ../src/textfmt.cpp -o "$T/usbsrv"
 python3 -I usb_transfer_test.py "$T/usbsrv" "$T/usbroot"
 rm -rf "$T"

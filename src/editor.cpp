@@ -204,11 +204,6 @@ Redraw Editor::ctrlKey(const KeyEvent &e) {
       transfer_ = true;
       console_ = "[USB]";
       return Redraw::Display;
-    case 'g':  // get a firmware update
-      if (!doc_.empty()) saveCurrent();
-      update_ = true;
-      console_ = "[Checking]";
-      return Redraw::Display;
     default: return Redraw::None;
   }
 }

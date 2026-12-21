@@ -61,12 +61,6 @@ int main() {
   ed.showMessage("[Synced]");
   CHECK_EQ(ed.takeConsole(), "[Synced]");
 
-  // Ctrl+G asks the app to check for a firmware update (the document is saved first)
-  CHECK(!ed.takeUpdateRequest());
-  CHECK(ctrl(ed, 'g') == Redraw::Display);
-  CHECK_EQ(ed.takeConsole(), "[Checking]");
-  CHECK(ed.takeUpdateRequest() && !ed.takeUpdateRequest());
-  CHECK_EQ(rd(fs, "/documents/My Doc_.md"), "hello world\nsecondunsaved tail\n");
   for (int i = 0; i < 12; i++) press(ed, KeyType::Backspace);
 
   // formatting is stored as Markdown
