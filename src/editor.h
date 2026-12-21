@@ -68,6 +68,9 @@ class Editor {
   // True once after Ctrl+E: the app should run the cloud backup. The open document
   // has already been saved, and "[Syncing]" is queued as the message.
   bool takeBackupRequest() { bool r = backup_; backup_ = false; return r; }
+  // True once after Ctrl+G: the app should check for a firmware update. The open
+  // document has already been saved, and "[Checking]" is queued as the message.
+  bool takeUpdateRequest() { bool r = update_; update_ = false; return r; }
   // Show a one-shot message (e.g. the backup result) at the next redraw; it clears
   // itself a second later.
   void showMessage(const std::string &msg) { console_ = msg; armMessageClear(); }
@@ -100,6 +103,7 @@ class Editor {
   bool clearArmed_ = false;
   bool powerDown_ = false;
   bool backup_ = false;
+  bool update_ = false;
   // prompt
   bool promptRename_ = false;
   std::string promptLabel_, promptText_;

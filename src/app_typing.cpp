@@ -9,6 +9,9 @@
 
 #include "battery.h"
 #include "ble_keyboard.h"
+#include "boot_guard_esp.h"
+#include "ota_esp.h"
+#include "version.h"
 #include "cloud_sync.h"
 #include "cloud_http_esp.h"
 #include "cloud_providers.h"
@@ -29,6 +32,7 @@ static const uint32_t SETTLE_IDLE_MS = 800;      // typing pause before the inpu
 static const uint32_t SETTLE_IDLE_MS = 800;      // typing pause before the input line is re-driven for contrast
 static const int FULL_REFRESH_AFTER = 60;        // partial updates before a full refresh
 static const int LOW_BATTERY_SHUTDOWN = 5;       // percent: save and power off (when not charging)
+static const uint32_t CONFIRM_BUILD_MS = 30000;   // a new build that has run this long without a reset is good
 static const uint32_t BATTERY_POLL_MS = 30000;
 static const uint32_t WAKE_HOLD_MS = 50;         // after a button wake, the button must stay down this long
 static const uint32_t RELEASE_WAIT_MS = 10000;   // max wait for the button to be released before sleeping
@@ -43,6 +47,7 @@ static Battery battery;
 static PowerButton button;
 static Settings settings;
 static bool lowBatteryShown = false;
+static bool buildConfirmed = false;
 static uint32_t lastBatteryPoll = 0;
 static uint32_t lastRedrawMs = 0;
 static uint32_t lastRedrawMs = 0;
@@ -70,8 +75,10 @@ static void keyboardPower(bool on) {
 // Save, show a goodbye message, cut the keyboard's power and go to deep sleep.
 // The power button wakes the board again.
 static void powerDown(const char *msg) {
+  bootGuardConfirm();  // a clean power-down proves the build started fine
   editor.saveNow();
   ui::renderSplash(epd.frame(), msg);
+  epd.init();  // leave partial mode: a full-screen refresh clears ghosting for a clean splash
   epd.display();
   delay(3000);
   epd.sleep();
@@ -135,6 +142,26 @@ static Redraw runBackup() {
   return Redraw::Display;
 }
 
+// Ctrl+G: look for a newer firmware release and install it. The open document is
+// already saved. On success the board restarts into the new firmware (a few
+// seconds of black-and-white splash first); otherwise the reason shows in the corner.
+static Redraw runUpdate() {
+  EspHttp http(settings);
+  UpdateResult res = checkAndInstallUpdate(http, settings, battery.present(), battery.percent(), battery.charging());
+  Serial.printf("Update: %s %s\n", res.message.c_str(), res.detail.c_str());
+  if (res.installed) {
+    char msg[48];
+    snprintf(msg, sizeof msg, "Updated to build %d. Restarting", res.newVersion);
+    ui::renderSplash(epd.frame(), msg);
+    epd.display();
+    delay(2000);
+    epd.sleep();
+    ESP.restart();
+  }
+  editor.showMessage(res.message);
+  return Redraw::Display;
+}
+
 static Redraw maxRedraw(Redraw a, Redraw b) { return (int)a >= (int)b ? a : b; }
 
 // Warn once when the battery runs low; power off before it runs out.
@@ -157,7 +184,8 @@ static Redraw checkBattery() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("CompuScribe ESP32 typing app");
+  Serial.printf("CompuScribe ESP32 typing app, build %d\n", FIRMWARE_VERSION);
+  bootGuardAtStart();  // may roll back to the previous firmware and restart
 
   pinMode(POWER_BUTTON_PIN, INPUT);  // external 10 k pull-up to 3V3
   checkWakeHold();
@@ -234,9 +262,15 @@ void loop() {
     r = maxRedraw(r, checkBattery());
   }
 
+  if (!buildConfirmed && millis() > CONFIRM_BUILD_MS) {
+    buildConfirmed = true;
+    bootGuardConfirm();
+  }
+
   redraw(r);
   if (r != Redraw::None) lastRedrawMs = millis();
   else if (epd.settlePending() && millis() - lastRedrawMs > SETTLE_IDLE_MS) epd.settle();
+  if (editor.takeUpdateRequest()) redraw(runUpdate());
   if (editor.takeBackupRequest()) redraw(runBackup());  // "[Syncing]" is already on screen
   delay(1);
 }

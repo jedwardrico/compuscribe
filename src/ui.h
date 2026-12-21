@@ -17,7 +17,7 @@ namespace ui {
 constexpr int LOW_BATTERY_WARN = 15;  // percent; below this the panel shows "LOW"
 constexpr int MARGIN_X = 10;
 constexpr int LINE_H = 36;
-constexpr int TEXT_TOP = 4;
+constexpr int TEXT_TOP = 12;
 constexpr int INPUT_Y = TEXT_TOP + TextBuffer::LINES_ON_SCREEN * LINE_H;  // top of the input line
 constexpr int PANEL_Y = INPUT_Y + 40;                                      // top of the status panel
 

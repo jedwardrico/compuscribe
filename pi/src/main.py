@@ -55,7 +55,7 @@ textWidth=16
 linespacing = 36
 chars_per_line = 52
 lines_on_screen = 14  # lines of text shown above the input line
-TEXT_TOP = 4
+TEXT_TOP = 12
 INPUT_Y = TEXT_TOP + lines_on_screen * linespacing  # top of the input line area
 PANEL_Y = INPUT_Y + 40    # top of the bottom panel (page bar, divider, stats, file name)
 # partial updates leave ghosting; after this many, the next full redraw
@@ -596,6 +596,7 @@ def console_message_set(msg):
 def show_shutdown_message(msg):
     display_draw.rectangle((0, 0, SCREEN_W, SCREEN_H), fill=255)  # Clear display
     display_draw.text(((SCREEN_W - font24.getlength(msg)) // 2, SCREEN_H // 2), msg, font=font24, fill=0)
+    epd.init()  # leave partial mode: a full-screen refresh clears ghosting for a clean message
     epd.display(epd.getbuffer(display_image))
 
 def power_down(msg):
