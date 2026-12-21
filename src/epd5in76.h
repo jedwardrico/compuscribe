@@ -50,6 +50,11 @@ class EPD5in76 {
   void displayWindow(int y0, int rows, int repeat = 1);
   // Update only the bottom `rows` lines as shown on screen.
   void displayBottomStrip(int rows, int repeat = 1);
+  // After strip updates, drive the same transitions once more so the line
+  // reaches full contrast and ghosting clears. Call when typing pauses; does
+  // nothing unless a strip update is waiting to be settled.
+  bool settlePending() const { return unsettled_; }
+  void settle();
   void clear();   // fill white, using the current mode
   void sleep();   // power off + deep sleep; call init()/initPartial() to wake
 
@@ -86,7 +91,8 @@ class EPD5in76 {
   void refresh();
   void sendTres(uint16_t rows);
   void sendFrameRows(uint16_t sendRow0, uint16_t rows);
-  void sendRows(const uint8_t *newBuf, uint16_t sendRow0, uint16_t rows);
+  void sendRows(const uint8_t *newBuf, uint16_t sendRow0, uint16_t rows, const uint8_t *oldBuf = nullptr);
+  void driveWindow(const uint8_t *newBuf, const uint8_t *oldBuf, int y0, int rows, int repeat);
   void sendRow(const uint8_t *newRow, const uint8_t *oldRow);
   uint16_t logicalRow(uint16_t sendRow) const {
     return flipY ? (HEIGHT - 1 - sendRow) : sendRow;
@@ -97,6 +103,9 @@ class EPD5in76 {
   int8_t cs_, dc_, rst_, busy_;
   uint8_t *frame_ = nullptr;
   uint8_t *prev_ = nullptr;
+  uint8_t *settleOld_ = nullptr;  // panel contents before the first unsettled strip update
+  bool unsettled_ = false;
+  int settleY0_ = 0, settleRows_ = 0;
   bool prevValid_ = false;
   bool partial_ = false;
   uint8_t temperatureCode_ = 241;      // register 0xE6, 20-30 C

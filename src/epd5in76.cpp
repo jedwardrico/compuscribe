@@ -24,16 +24,19 @@ EPD5in76::EPD5in76(int8_t cs, int8_t dc, int8_t rst, int8_t busy, SPIClass &spi)
 EPD5in76::~EPD5in76() {
   free(frame_);
   free(prev_);
+  free(settleOld_);
 }
 
 bool EPD5in76::begin() {
   if (!frame_) {
     frame_ = (uint8_t *)(psramFound() ? ps_malloc(FRAME_BYTES) : malloc(FRAME_BYTES));
     prev_ = (uint8_t *)(psramFound() ? ps_malloc(FRAME_BYTES) : malloc(FRAME_BYTES));
-    if (!frame_ || !prev_) {
+    settleOld_ = (uint8_t *)(psramFound() ? ps_malloc(FRAME_BYTES) : malloc(FRAME_BYTES));
+    if (!frame_ || !prev_ || !settleOld_) {
       free(frame_);
       free(prev_);
-      frame_ = prev_ = nullptr;
+      free(settleOld_);
+      frame_ = prev_ = settleOld_ = nullptr;
       return false;
     }
     memset(frame_, 0xFF, FRAME_BYTES);
@@ -201,6 +204,7 @@ void EPD5in76::refresh() {
 // --- public API ---------------------------------------------------------
 
 void EPD5in76::init() {
+  unsettled_ = false;
   commonInit();
 
   if (useTempSensor) {
@@ -222,6 +226,7 @@ void EPD5in76::init() {
 }
 
 void EPD5in76::initPartial() {
+  unsettled_ = false;
   commonInit();
 
   // Partial waveform from OTP
@@ -248,12 +253,13 @@ void EPD5in76::loadSendRow(const uint8_t *buf, uint16_t sendRow, uint8_t *out) c
 
 // Send `rows` send-order rows starting at sendRow0 from newBuf, converted to
 // the panel's 2 bpp format. Must be called between beginBlock()/endBlock().
-void EPD5in76::sendRows(const uint8_t *newBuf, uint16_t sendRow0, uint16_t rows) {
+void EPD5in76::sendRows(const uint8_t *newBuf, uint16_t sendRow0, uint16_t rows, const uint8_t *oldBuf) {
+  if (!oldBuf) oldBuf = prev_;
   uint8_t newRow[ROW_BYTES], oldRow[ROW_BYTES], out[ROW_BYTES * 2];
   for (uint16_t r = sendRow0; r < sendRow0 + rows; r++) {
     loadSendRow(newBuf, r, newRow);
     if (partial_) {
-      if (prevValid_) loadSendRow(prev_, r, oldRow);
+      if (prevValid_) loadSendRow(oldBuf, r, oldRow);
       else memset(oldRow, 0xFF, ROW_BYTES);
       for (size_t i = 0; i < ROW_BYTES; i++) {
         uint16_t v = (spread_[oldRow[i]] << 1) | spread_[newRow[i]];
@@ -276,6 +282,7 @@ void EPD5in76::display() {
   if (!frame_) return;
   // Nothing changed since the last partial update: skip the transfer.
   if (partial_ && prevValid_ && memcmp(frame_, prev_, FRAME_BYTES) == 0) return;
+  unsettled_ = false;  // a whole-frame update replaces the strip history
   uint32_t t0 = millis();
   sendCommand(0x10);
   readBusy();
@@ -305,19 +312,7 @@ void EPD5in76::sendTres(uint16_t rows) {
   sendData(rows % 256);
 }
 
-void EPD5in76::displayWindow(int y0, int rows, int repeat) {
-  if (!frame_ || !partial_) return;  // needs initPartial()
-  rows = max(120, min(rows, (int)HEIGHT));  // datasheet: VRES >= 120
-  y0 = max(0, min(y0, (int)HEIGHT - rows));
-
-  // Nothing changed in this window? (send-order rows y0..y0+rows)
-  bool changed = !prevValid_;
-  for (int r = y0; r < y0 + rows && !changed; r++) {
-    size_t off = (size_t)logicalRow(r) * ROW_BYTES;
-    if (memcmp(frame_ + off, prev_ + off, ROW_BYTES) != 0) changed = true;
-  }
-  if (!changed) return;
-
+void EPD5in76::driveWindow(const uint8_t *newBuf, const uint8_t *oldBuf, int y0, int rows, int repeat) {
   int gateStart = HEIGHT - (y0 + rows);
   uint32_t t0 = millis();
 
@@ -334,7 +329,7 @@ void EPD5in76::displayWindow(int y0, int rows, int repeat) {
     sendCommand(0x10);
     readBusy();
     beginBlock();
-    sendRows(frame_, y0, rows);
+    sendRows(newBuf, y0, rows, oldBuf);
     endBlock();
     refresh();
   }
@@ -345,6 +340,37 @@ void EPD5in76::displayWindow(int y0, int rows, int repeat) {
     sendCommand(0x65);
     for (int i = 0; i < 4; i++) sendData(0x00);
   }
+  if (timing)
+    Serial.printf("epd window gate %d+%d x%d: total %lums\n", gateStart, rows, repeat,
+                  (unsigned long)(millis() - t0));
+}
+
+void EPD5in76::displayWindow(int y0, int rows, int repeat) {
+  if (!frame_ || !partial_) return;  // needs initPartial()
+  rows = max(120, min(rows, (int)HEIGHT));  // datasheet: VRES >= 120
+  y0 = max(0, min(y0, (int)HEIGHT - rows));
+
+  // Nothing changed in this window? (send-order rows y0..y0+rows)
+  bool changed = !prevValid_;
+  for (int r = y0; r < y0 + rows && !changed; r++) {
+    size_t off = (size_t)logicalRow(r) * ROW_BYTES;
+    if (memcmp(frame_ + off, prev_ + off, ROW_BYTES) != 0) changed = true;
+  }
+  if (!changed) return;
+
+  // Remember what the panel showed before the first unsettled update, so
+  // settle() can drive the same transitions again later.
+  if (unsettled_ && (settleY0_ != y0 || settleRows_ != rows)) unsettled_ = false;
+  if (!unsettled_ && prevValid_) {
+    for (int r = y0; r < y0 + rows; r++) {
+      size_t off = (size_t)logicalRow(r) * ROW_BYTES;
+      memcpy(settleOld_ + off, prev_ + off, ROW_BYTES);
+    }
+    settleY0_ = y0;
+    settleRows_ = rows;
+    unsettled_ = true;
+  }
+  driveWindow(frame_, prev_, y0, rows, repeat);
 
   if (!prevValid_) memset(prev_, 0xFF, FRAME_BYTES);
   for (int r = y0; r < y0 + rows; r++) {
@@ -353,9 +379,6 @@ void EPD5in76::displayWindow(int y0, int rows, int repeat) {
   }
   prevValid_ = true;
   partialCount_++;
-  if (timing)
-    Serial.printf("epd window gate %d+%d x%d: total %lums\n", gateStart, rows, repeat,
-                  (unsigned long)(millis() - t0));
 }
 
 void EPD5in76::displayBottomStrip(int rows, int repeat) {
@@ -365,6 +388,13 @@ void EPD5in76::displayBottomStrip(int rows, int repeat) {
   }
   // with flipY the image's bottom rows are the first rows sent
   displayWindow(0, rows, repeat);
+}
+
+void EPD5in76::settle() {
+  if (!unsettled_ || !partial_ || !prevValid_) return;
+  unsettled_ = false;
+  // prev_ is what the panel shows now; settleOld_ is what it showed before.
+  driveWindow(prev_, settleOld_, settleY0_, settleRows_, 1);
 }
 
 void EPD5in76::clear() {

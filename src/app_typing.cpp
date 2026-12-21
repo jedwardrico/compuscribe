@@ -28,6 +28,8 @@
 
 static const char *KEYBOARD_NAME = "Keychron";   // substring of the BLE name
 static const int INPUT_STRIP_ROWS = 240;         // bottom rows refreshed while typing
+static const uint32_t SETTLE_IDLE_MS = 800;      // typing pause before the input line is re-driven for contrast
+static const uint32_t SETTLE_IDLE_MS = 800;      // typing pause before the input line is re-driven for contrast
 static const int FULL_REFRESH_AFTER = 60;        // partial updates before a full refresh
 static const int LOW_BATTERY_SHUTDOWN = 5;       // percent: save and power off (when not charging)
 static const uint32_t CONFIRM_BUILD_MS = 30000;   // a new build that has run this long without a reset is good
@@ -47,6 +49,8 @@ static Settings settings;
 static bool lowBatteryShown = false;
 static bool buildConfirmed = false;
 static uint32_t lastBatteryPoll = 0;
+static uint32_t lastRedrawMs = 0;
+static uint32_t lastRedrawMs = 0;
 
 static BatteryInfo batteryInfo() {
   BatteryInfo b;
@@ -266,6 +270,8 @@ void loop() {
   }
 
   redraw(r);
+  if (r != Redraw::None) lastRedrawMs = millis();
+  else if (epd.settlePending() && millis() - lastRedrawMs > SETTLE_IDLE_MS) epd.settle();
   if (editor.takeUpdateRequest()) redraw(runUpdate());
   if (editor.takeBackupRequest()) redraw(runBackup());  // "[Syncing]" is already on screen
   delay(1);
