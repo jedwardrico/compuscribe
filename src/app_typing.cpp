@@ -74,6 +74,7 @@ static void powerDown(const char *msg) {
   bootGuardConfirm();  // a clean power-down proves the build started fine
   editor.saveNow();
   ui::renderSplash(epd.frame(), msg);
+  epd.init();  // leave partial mode: a full-screen refresh clears ghosting for a clean splash
   epd.display();
   delay(3000);
   epd.sleep();
