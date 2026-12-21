@@ -56,9 +56,9 @@ bool EspHttp::connect(std::string &error) {
     WiFi.mode(WIFI_STA);
     WiFi.setSleep(false);  // power-save adds latency and drops on a marginal link; transfers are short
     // Some ESP32-S3 boards lose packets at full transmit power (weak supply or detuned
-    // antenna: the router keeps resending, "CCMP replay" in the log). 8.5 dBm is plenty
+    // antenna: the router keeps resending, "CCMP replay" in the log). 15 dBm (8.5 dBm worked at close range, full power did not) is a middle setting
     // at close range. Remove this line if it does not help.
-    WiFi.setTxPower(WIFI_POWER_8_5dBm);
+    WiFi.setTxPower(WIFI_POWER_15dBm);
     WiFi.begin(s_.wifiSsid.c_str(), s_.wifiPassword.c_str());
     while (WiFi.status() != WL_CONNECTED && millis() - start <= WIFI_TIMEOUT_MS) delay(100);
     if (WiFi.status() == WL_CONNECTED) {
