@@ -37,6 +37,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libmbedtls-dev
+          pip install -q pillow   # the Python reference code in pi/src draws with it
           sh test/run_tests.sh
 
       - name: Check signing is set up
