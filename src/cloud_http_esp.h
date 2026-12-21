@@ -14,7 +14,7 @@
 class EspHttp : public Http {
  public:
   explicit EspHttp(const Settings &s) : s_(s) {}
-  bool connect(std::string &error) override;
+  bool connect(const std::string &probeUrl, std::string &error) override;
   HttpResponse send(const HttpRequest &req) override;
   HttpResponse sendOnce(const HttpRequest &req);
   void disconnect() override;

@@ -12,7 +12,7 @@ struct FakeHttp : Http {
   int connects = 0, disconnects = 0;
   std::vector<HttpRequest> log;
   std::function<HttpResponse(const HttpRequest &)> handler;
-  bool connect(std::string &e) override { connects++; if (!online) { e = "could not join Wi-Fi"; return false; } return true; }
+  bool connect(const std::string &, std::string &e) override { connects++; if (!online) { e = "could not join Wi-Fi"; return false; } return true; }
   HttpResponse send(const HttpRequest &r) override { log.push_back(r); return handler(r); }
   void disconnect() override { disconnects++; }
   static HttpResponse reply(int code, const std::string &body = "") { HttpResponse r; r.code = code; r.body = body; return r; }
