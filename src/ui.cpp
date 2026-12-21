@@ -38,7 +38,7 @@ static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
   // page progress bar: "Pg 2 ------[=]------ of 5"
   int rowY = PANEL_Y + 2;
   drawText(f, F_SMALL, 10, rowY, "Pg " + std::to_string(page), STATUS_BOLD);
-  drawRightAligned(f, F_SMALL, SCREEN_W - 14, rowY, "of " + std::to_string(pages), STATUS_BOLD);
+  drawRightAligned(f, F_SMALL, SCREEN_W - 22, rowY, "of " + std::to_string(pages), STATUS_BOLD);
   int x0 = 90, x1 = SCREEN_W - 90, mid = rowY + 10, markerW = 40;
   hline(f, x0, x1, mid);
   double frac = pages > 1 ? (page - 1.0) / (pages - 1) : 0;
@@ -47,7 +47,7 @@ static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
 
   // the divider between the text and the stats
   int divY = PANEL_Y + 28;
-  hline(f, 10, SCREEN_W - 14, divY, 2);
+  hline(f, 10, SCREEN_W - 22, divY, 2);
 
   // stats row
   int valY = divY + 8, labelY = divY + 44;
@@ -67,7 +67,7 @@ static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
 
   // battery, bottom right
   std::string label = batteryLabel(bat);
-  if (!label.empty()) drawRightAligned(f, F_SMALL, SCREEN_W - 14, nameY + F_NAME.ascent - F_SMALL.ascent, label, LABEL_BOLD);
+  if (!label.empty()) drawRightAligned(f, F_SMALL, SCREEN_W - 22, nameY + F_NAME.ascent - F_SMALL.ascent, label, LABEL_BOLD);
 }
 
 static void drawBrowser(uint8_t *f, const Editor &ed) {
@@ -91,12 +91,12 @@ static void drawBrowser(uint8_t *f, const Editor &ed) {
       drawText(f, F_TEXT, 10, y, marker + " " + it.name);
       std::string w = thousands(it.words) + (it.words == 1 ? " word" : " words");
       drawText(f, F_STATUS, 580, y + 5, it.date);
-      drawRightAligned(f, F_STATUS, SCREEN_W - 14, y + 5, w);
+      drawRightAligned(f, F_STATUS, SCREEN_W - 22, y + 5, w);
     }
   }
   if ((int)items.size() > visible) {
     int pages = ((int)items.size() + visible - 1) / visible;
-    drawRightAligned(f, F_SMALL, SCREEN_W - 14, INPUT_Y + 8, std::to_string(idx / visible + 1) + "/" + std::to_string(pages));
+    drawRightAligned(f, F_SMALL, SCREEN_W - 22, INPUT_Y + 8, std::to_string(idx / visible + 1) + "/" + std::to_string(pages));
   }
 }
 
@@ -138,8 +138,8 @@ void renderDisplay(uint8_t *f, Editor &ed, const BatteryInfo &bat) {
     // right-aligned on the input line's row; clear only its own box so the
     // status panel below is left alone
     int w = textWidth(F_TEXT, msg.size());
-    fillRect(f, SCREEN_W - 14 - w, INPUT_Y, SCREEN_W - 1, INPUT_Y + F_TEXT.h - 1, false);
-    drawText(f, F_TEXT, SCREEN_W - 14 - w, INPUT_Y, msg);
+    fillRect(f, SCREEN_W - 22 - w, INPUT_Y, SCREEN_W - 1, INPUT_Y + F_TEXT.h - 1, false);
+    drawText(f, F_TEXT, SCREEN_W - 22 - w, INPUT_Y, msg);
   }
 }
 
