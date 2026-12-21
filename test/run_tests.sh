@@ -57,4 +57,6 @@ else
   echo "update verify: SKIPPED (needs openssl and libmbedtls-dev)"
 fi
 "$T/ota"
+g++ -std=c++17 -Wall -I../src -I. usb_transfer_server.cpp ../src/usb_transfer.cpp ../src/doc_store.cpp ../src/textfmt.cpp -o "$T/usbsrv"
+python3 -I usb_transfer_test.py "$T/usbsrv" "$T/usbroot"
 rm -rf "$T"

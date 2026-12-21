@@ -200,6 +200,26 @@ int main() {
   CHECK_EQ(td.docInfo("untitled_1").date, "");
   setenv("TZ", "UTC0", 1); tzset();
 
+  // Ctrl+T asks the app to run the USB transfer; afterwards the open document is reloaded
+  fs.writeFileAtomic("/documents/Xfer.md", "old\n");
+  ed.begin();
+  docs.rememberCurrent("Xfer");
+  ed.begin();  // restore the working copy and the current name
+  CHECK_EQ(ed.docName(), "Xfer");
+  std::string dp = "/documents/Xfer.md";
+  CHECK(!ed.takeTransferRequest());
+  CHECK(ctrl(ed, 't') == Redraw::Display);
+  CHECK_EQ(ed.takeConsole(), "[USB]");
+  CHECK(ed.takeTransferRequest() && !ed.takeTransferRequest());
+  fs.writeFileAtomic(dp, "from the pc\n");  // the PC replaced it
+  ed.reloadAfterTransfer();
+  CHECK(ed.text().lines().size() == 1);
+  CHECK_EQ(ed.text().lines()[0], "from the pc");
+  fs.removeFile(dp);                       // the PC deleted it
+  ed.reloadAfterTransfer();
+  CHECK_EQ(ed.docName(), "");
+  CHECK_EQ(ed.text().lines()[0], "from the pc");                // text kept
+
   if (fails) { printf("%d failure(s)\n", fails); return 1; }
   printf("editor: OK\n");
   return 0;

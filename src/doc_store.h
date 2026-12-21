@@ -37,6 +37,8 @@ class DocStore {
   bool saveDoc(const std::string &name, const std::vector<std::string> &lines);
   bool docExists(const std::string &name) { return fs_.exists(docPath(name)); }
   bool removeDoc(const std::string &name);
+  // Store text that came from outside (USB transfer) as a document, as if just saved.
+  bool importDoc(const std::string &name, const std::string &data);
 
   std::vector<std::string> listDocuments();  // most recently saved first
 

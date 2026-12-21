@@ -25,6 +25,7 @@
 #include "storage_littlefs.h"
 #include "time_sync.h"
 #include "ui.h"
+#include "usb_transfer.h"
 
 static const char *KEYBOARD_NAME = "Keychron";   // substring of the BLE name
 static const int INPUT_STRIP_ROWS = 240;         // bottom rows refreshed while typing
@@ -138,6 +139,55 @@ static Redraw runBackup() {
   Serial.printf("Cloud: %s %s\n", res.message.c_str(), res.detail.c_str());
   editor.showMessage(res.message);
   return Redraw::Display;
+}
+
+// Write everything to the USB serial port, waiting if its buffer is full.
+static void serialWriteAll(const std::string &s) {
+  size_t off = 0;
+  uint32_t t0 = millis();
+  while (off < s.size() && millis() - t0 < 5000) {
+    size_t n = Serial.write((const uint8_t *)s.data() + off, s.size() - off);
+    if (n) { off += n; t0 = millis(); }
+    else delay(1);
+  }
+}
+
+// Ctrl+T: let a PC list, download, upload and delete documents over the USB cable
+// (tools/usb_transfer.py). Typing is paused until Esc on the keyboard, a long press
+// of the power button, or BYE from the PC. Nothing is printed to the serial log meanwhile.
+static Redraw runTransfer() {
+  UsbTransfer xfer(storage, docs);
+  ui::renderSplash(epd.frame(), "USB transfer. Esc to finish");
+  epd.display();
+  while (Serial.available()) Serial.read();
+  bool done = false;
+  while (!done) {
+    ble.loop();
+    if (ble.takeDisconnected()) decoder.releaseAll();
+    std::vector<KeyEvent> events;
+    uint8_t report[8];
+    size_t len;
+    while (ble.popReport(report, len)) decoder.onReport(report, len, millis(), events);
+    decoder.tick(millis(), events);
+    for (const KeyEvent &e : events)
+      if (e.type == KeyType::Escape && !(e.mods & MOD_CTRL)) done = true;
+    if (button.update(buttonDown(), millis()) == ButtonEvent::LongPress) done = true;
+
+    uint8_t buf[256];
+    std::string out;
+    int avail;
+    while ((avail = Serial.available()) > 0) {
+      size_t n = Serial.readBytes(buf, avail < (int)sizeof buf ? avail : sizeof buf);
+      xfer.feed(buf, n, out);
+      if (xfer.finished()) break;
+    }
+    if (!out.empty()) serialWriteAll(out);
+    if (xfer.finished()) done = true;
+    delay(1);
+  }
+  if (xfer.changed()) editor.reloadAfterTransfer();
+  editor.showMessage(xfer.changed() ? "[Transferred]" : "[USB done]");
+  return Redraw::DisplayFull;  // the splash picture is on the panel
 }
 
 // Ctrl+G: look for a newer firmware release and install it. The open document is
@@ -280,6 +330,7 @@ void loop() {
   if (r != Redraw::None) lastRedrawMs = millis();
   else if (epd.settlePending() && millis() - lastRedrawMs > SETTLE_IDLE_MS) epd.settle();
   if (editor.takeUpdateRequest()) redraw(runUpdate());
+  if (editor.takeTransferRequest()) redraw(runTransfer());
   if (editor.takeBackupRequest()) redraw(runBackup());  // "[Syncing]" is already on screen
   delay(1);
 }

@@ -199,12 +199,28 @@ Redraw Editor::ctrlKey(const KeyEvent &e) {
       backup_ = true;
       console_ = "[Syncing]";
       return Redraw::Display;
+    case 't':  // transfer files over USB
+      if (!doc_.empty()) saveCurrent();
+      transfer_ = true;
+      console_ = "[USB]";
+      return Redraw::Display;
     case 'g':  // get a firmware update
       if (!doc_.empty()) saveCurrent();
       update_ = true;
       console_ = "[Checking]";
       return Redraw::Display;
     default: return Redraw::None;
+  }
+}
+
+void Editor::reloadAfterTransfer() {
+  if (doc_.empty()) return;
+  if (docs_.docExists(doc_)) {
+    text_.setLines(docs_.loadDoc(doc_));
+    scroll_ = 1;
+    docs_.saveWorking(text_.lines());
+  } else {
+    setCurrent("");  // deleted from the PC: the text stays, unnamed
   }
 }
 
