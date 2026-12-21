@@ -25,6 +25,7 @@ bool EspHttp::connect(std::string &error) {
     Serial.printf("Cloud: joining Wi-Fi '%s'...\n", s_.wifiSsid.c_str());
     uint32_t start = millis();
     WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);  // power-save adds latency and drops on a marginal link; transfers are short
     WiFi.begin(s_.wifiSsid.c_str(), s_.wifiPassword.c_str());
     while (WiFi.status() != WL_CONNECTED && millis() - start <= WIFI_TIMEOUT_MS) delay(100);
     if (WiFi.status() == WL_CONNECTED) {
