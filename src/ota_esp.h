@@ -8,6 +8,7 @@
 // Arduino-ESP32 3.x core.
 #pragma once
 
+#include <functional>
 #include <string>
 
 #include "cloud_http_esp.h"
@@ -20,4 +21,9 @@ struct UpdateResult {
   int newVersion = 0;
 };
 
-UpdateResult checkAndInstallUpdate(EspHttp &http, const Settings &s, bool batteryPresent, int batteryPercent, bool charging);
+// Called at milestones ("[Checking]", "[Downloading 50%]"...) so the caller can show them.
+// Each call may block for a screen refresh, so it is only made a handful of times.
+using UpdateProgress = std::function<void(const std::string &)>;
+
+UpdateResult checkAndInstallUpdate(EspHttp &http, const Settings &s, bool batteryPresent, int batteryPercent, bool charging,
+                                   const UpdateProgress &progress = nullptr);

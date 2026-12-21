@@ -35,7 +35,7 @@ static std::string hex(const unsigned char *d, size_t n) {
 }
 
 // Stream the image into the next OTA slot. Does not change the boot slot.
-static UpdateResult download(const UpdateManifest &m, const esp_partition_t *part) {
+static UpdateResult download(const UpdateManifest &m, const esp_partition_t *part, const UpdateProgress &progress) {
   // Follow redirects by hand, with a fresh TLS client per hop (see cloud_http_esp.cpp).
   std::unique_ptr<WiFiClientSecure> client;
   HTTPClient http;
@@ -84,12 +84,13 @@ static UpdateResult download(const UpdateManifest &m, const esp_partition_t *par
   auto *stream = http.getStreamPtr();  // NetworkClient* in Arduino-ESP32 3.x, WiFiClient* in 2.x
   uint8_t buf[1024];
   size_t total = 0;
+  int shownQuarter = 0;
   uint32_t lastData = millis();
   std::string error;
   while (total < m.size && error.empty()) {
     size_t avail = stream->available();
     if (avail == 0) {
-      if (!http.connected() || millis() - lastData > DOWNLOAD_STALL_MS) error = "download stalled";
+      if (!http.connected() || millis() - lastData > DOWNLOAD_STALL_MS) error = "download stalled after " + std::to_string(total) + " of " + std::to_string(m.size) + " bytes";
       delay(5);
       continue;
     }
@@ -101,7 +102,12 @@ static UpdateResult download(const UpdateManifest &m, const esp_partition_t *par
     mbedtls_sha256_update(&sha, buf, n);
     if (esp_ota_write(handle, buf, n) != ESP_OK) error = "flash write failed";
     total += n;
-    if (total % (64 * 1024) < (size_t)n) Serial.printf("Update: %u / %u bytes\n", (unsigned)total, (unsigned)m.size);
+    int quarter = (int)(total * 4 / m.size);  // 0..4: refresh the screen at 25 / 50 / 75 %
+    if (quarter > shownQuarter && quarter < 4) {
+      shownQuarter = quarter;
+      if (progress) progress("[Downloading " + std::to_string(quarter * 25) + "%]");
+    }
+    if ((total - n) / (32 * 1024) != total / (32 * 1024)) Serial.printf("Update: %u / %u bytes\n", (unsigned)total, (unsigned)m.size);
   }
   http.end();
 
@@ -113,6 +119,7 @@ static UpdateResult download(const UpdateManifest &m, const esp_partition_t *par
     esp_ota_abort(handle);
     return fail("[Update failed]", error);
   }
+  if (progress) progress("[Verifying]");
   if (hex(digest, 32) != m.sha256) {
     esp_ota_abort(handle);
     return fail("[Update failed]", "checksum mismatch: download is corrupt or not the release in the manifest");
@@ -124,10 +131,13 @@ static UpdateResult download(const UpdateManifest &m, const esp_partition_t *par
   return ok;
 }
 
-UpdateResult checkAndInstallUpdate(EspHttp &http, const Settings &s, bool batteryPresent, int batteryPercent, bool charging) {
+UpdateResult checkAndInstallUpdate(EspHttp &http, const Settings &s, bool batteryPresent, int batteryPercent, bool charging,
+                                   const UpdateProgress &progress) {
   if (!s.hasWifi()) return fail("[Setup?]", "no wifi_ssid in /config.txt");
+  if (progress) progress("[Connecting]");
   std::string error;
   if (!http.connect(error)) return fail("[No Wi-Fi]", error);
+  if (progress) progress("[Checking]");
 
   HttpRequest req;
   req.method = "GET";
@@ -171,7 +181,8 @@ UpdateResult checkAndInstallUpdate(EspHttp &http, const Settings &s, bool batter
       else if (m.size > part->size) out = fail("[Update failed]", "firmware is larger than the update slot");
       else {
         Serial.printf("Update: build %d -> %d, %u bytes\n", FIRMWARE_VERSION, m.version, (unsigned)m.size);
-        out = download(m, part);
+        if (progress) progress("[Downloading 0%]");
+        out = download(m, part, progress);
         if (out.installed) {
           // Start the trial before switching: if power fails in between, the old build
           // notices the update never took effect and clears it.
