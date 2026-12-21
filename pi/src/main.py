@@ -75,6 +75,7 @@ LOW_BATTERY_SHUTDOWN = int(os.environ.get('ZW_BATTERY_SHUTDOWN', 5))
 gauge = battery.Battery()
 gauge.start()
 low_battery_shown = False
+charging_shown = False
 last_display_update = time.time()
 # (input_content, cursor_position) as last drawn on the screen; None = the
 # input line is not currently drawn. Used to redraw whenever the text has
@@ -248,12 +249,12 @@ def draw_bold(xy, text, font, bold=STATUS_BOLD):
         display_draw.text((x + k, y), text, font=font, fill=0)
 
 def battery_label():
-    """Text for the panel, e.g. "Bat 87%+" (charging) or "LOW 12%"; "" with no gauge."""
+    """Text for the panel, e.g. "Charging 87%" or "LOW 12%"; "" with no gauge."""
     pct = gauge.percent
     if pct is None:
         return ""
     if gauge.charging:
-        return f"Bat {pct}%+"
+        return f"Charging {pct}%"
     return f"LOW {pct}%" if pct <= LOW_BATTERY_WARN else f"Bat {pct}%"
 
 def draw_status():
@@ -609,8 +610,11 @@ def power_down(msg):
 
 def check_battery():
     """Warn once when the battery runs low; power off before it runs out."""
-    global low_battery_shown, needs_display_update
+    global low_battery_shown, charging_shown, needs_display_update
     pct = gauge.percent
+    if gauge.charging != charging_shown:
+        charging_shown = gauge.charging
+        needs_display_update = True   # plugged in or unplugged: redraw the panel
     if pct is None or gauge.charging:
         low_battery_shown = False
         return

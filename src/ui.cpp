@@ -27,7 +27,7 @@ static std::string thousands(size_t n) {
 
 std::string batteryLabel(const BatteryInfo &bat) {
   if (!bat.present) return "";
-  if (bat.charging) return "Bat " + std::to_string(bat.percent) + "%+";
+  if (bat.charging) return "Charging " + std::to_string(bat.percent) + "%";
   return (bat.percent <= LOW_BATTERY_WARN ? "LOW " : "Bat ") + std::to_string(bat.percent) + "%";
 }
 
