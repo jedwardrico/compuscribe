@@ -1,6 +1,7 @@
 #include "ota_esp.h"
 
 #include <HTTPClient.h>
+#include <memory>
 #include <WiFiClientSecure.h>
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
@@ -35,14 +36,32 @@ static std::string hex(const unsigned char *d, size_t n) {
 
 // Stream the image into the next OTA slot. Does not change the boot slot.
 static UpdateResult download(const UpdateManifest &m, const esp_partition_t *part) {
-  WiFiClientSecure client;
-  client.setCACertBundle(rootca_crt_bundle_start, rootca_crt_bundle_end - rootca_crt_bundle_start);
+  // Follow redirects by hand, with a fresh TLS client per hop (see cloud_http_esp.cpp).
+  std::unique_ptr<WiFiClientSecure> client;
   HTTPClient http;
-  if (!http.begin(client, m.url.c_str())) return fail("[Update failed]", "bad firmware URL");
-  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);  // release assets redirect to another host
-  http.setConnectTimeout(20000);
-  http.setTimeout(DOWNLOAD_STALL_MS);
-  int code = http.GET();
+  std::string url = m.url;
+  int code = -1;
+  for (int hop = 0; hop < 6; hop++) {
+    http.end();
+    client.reset(new WiFiClientSecure);
+    client->setCACertBundle(rootca_crt_bundle_start, rootca_crt_bundle_end - rootca_crt_bundle_start);
+    if (!http.begin(*client, url.c_str())) return fail("[Update failed]", "bad firmware URL");
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    const char *keys[] = {"Location"};
+    http.collectHeaders(keys, 1);
+    http.setConnectTimeout(20000);
+    http.setTimeout(DOWNLOAD_STALL_MS);
+    code = http.GET();
+    if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+      url = http.header("Location").c_str();
+      if (url.compare(0, 8, "https://") != 0) {
+        http.end();
+        return fail("[Update failed]", "firmware redirect is not https");
+      }
+      continue;
+    }
+    break;
+  }
   if (code != 200) {
     http.end();
     return fail("[Update failed]", "firmware download: HTTP " + std::to_string(code));
