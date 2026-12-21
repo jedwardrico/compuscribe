@@ -23,7 +23,9 @@ struct HttpResponse {
 class Http {
  public:
   virtual ~Http() {}
-  virtual bool connect(std::string &error) = 0;  // join Wi-Fi
+  // Join Wi-Fi. `probeUrl` is the service about to be used; its host is the one whose
+  // name lookup is checked after joining.
+  virtual bool connect(const std::string &probeUrl, std::string &error) = 0;
   virtual HttpResponse send(const HttpRequest &req) = 0;
   virtual void disconnect() = 0;                 // Wi-Fi off
 };

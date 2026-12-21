@@ -1,5 +1,7 @@
 #include "time_sync.h"
 
+#include "wifi_radio.h"
+
 #include <WiFi.h>
 #include <time.h>
 
@@ -24,6 +26,7 @@ bool syncTime(const Settings &s, uint32_t timeoutMs) {
   Serial.printf("Time: joining Wi-Fi '%s'...\n", s.wifiSsid.c_str());
   uint32_t start = millis();
   WiFi.mode(WIFI_STA);
+  wifiRadioSetup();
   WiFi.begin(s.wifiSsid.c_str(), s.wifiPassword.c_str());
   while (WiFi.status() != WL_CONNECTED) {
     if (millis() - start > timeoutMs) {

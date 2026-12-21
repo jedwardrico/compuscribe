@@ -1,5 +1,7 @@
 #include "cloud_http_esp.h"
 
+#include "wifi_radio.h"
+
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -9,14 +11,18 @@ extern const uint8_t rootca_crt_bundle_start[] asm("_binary_x509_crt_bundle_star
 extern const uint8_t rootca_crt_bundle_end[] asm("_binary_x509_crt_bundle_end");
 
 static const uint32_t WIFI_TIMEOUT_MS = 15000;
-static const uint32_t HTTP_TIMEOUT_MS = 20000;
+static const uint32_t HTTP_TIMEOUT_MS = 20000;     // waiting for a reply once connected
+static const uint32_t CONNECT_TIMEOUT_MS = 8000;   // TCP connect and TLS handshake; normally a few seconds
 
-// The router's DNS sometimes fails right after joining (DNS error -54). Pin public
-// resolvers behind the router's, keeping the DHCP address, so a retry can succeed.
-static void useFallbackDns() {
-  IPAddress gw = WiFi.gatewayIP();
-  WiFi.config(WiFi.localIP(), gw, WiFi.subnetMask(), IPAddress(1, 1, 1, 1), IPAddress(8, 8, 8, 8));
-  Serial.println("Cloud: using fallback DNS 1.1.1.1 / 8.8.8.8");
+// The router's DNS often fails right after joining (DNS error -54), and a lookup that fails
+// or a connection that hangs costs ~18 s. So use a public resolver first and the router's
+// own as the second choice (for a network that blocks outside DNS), keeping the DHCP address.
+static void usePublicDns() {
+  IPAddress routerDns = WiFi.dnsIP(0);
+  IPAddress cloudflare(1, 1, 1, 1);
+  IPAddress second = (routerDns == IPAddress(0, 0, 0, 0) || routerDns == cloudflare) ? IPAddress(8, 8, 8, 8) : routerDns;
+  WiFi.config(WiFi.localIP(), WiFi.gatewayIP(), WiFi.subnetMask(), cloudflare, second);
+  Serial.printf("Cloud: DNS 1.1.1.1, then %s\n", second.toString().c_str());
   delay(300);
 }
 
@@ -27,13 +33,16 @@ static void logLink() {
                 WiFi.gatewayIP().toString().c_str(), WiFi.dnsIP(0).toString().c_str(), WiFi.dnsIP(1).toString().c_str());
 }
 
-// After a network-level failure: separate DNS, TCP and TLS problems for the host in `url`.
-static void diagnose(const std::string &url) {
+static std::string hostOf(const std::string &url) {
   size_t s = url.find("://");
   std::string rest = url.substr(s == std::string::npos ? 0 : s + 3);
+  return rest.substr(0, rest.find_first_of("/:?"));
+}
+
+// After a network-level failure: separate DNS, TCP and TLS problems for the host in `url`.
+static void diagnose(const std::string &url) {
   bool https = url.compare(0, 8, "https://") == 0;
-  size_t e = rest.find_first_of("/:");
-  std::string host = rest.substr(0, e);
+  std::string host = hostOf(url);
   logLink();
   IPAddress ip;
   uint32_t t = millis();
@@ -49,26 +58,24 @@ static void diagnose(const std::string &url) {
   tcp.stop();
 }
 
-bool EspHttp::connect(std::string &error) {
+bool EspHttp::connect(const std::string &probeUrl, std::string &error) {
+  std::string probeHost = hostOf(probeUrl);
   for (int attempt = 0; attempt < 2; attempt++) {  // the first join after re-enabling the radio can time out
     Serial.printf("Cloud: joining Wi-Fi '%s'...\n", s_.wifiSsid.c_str());
     uint32_t start = millis();
     WiFi.mode(WIFI_STA);
-    WiFi.setSleep(false);  // power-save adds latency and drops on a marginal link; transfers are short
+    wifiRadioSetup();
     WiFi.begin(s_.wifiSsid.c_str(), s_.wifiPassword.c_str());
     while (WiFi.status() != WL_CONNECTED && millis() - start <= WIFI_TIMEOUT_MS) delay(100);
     if (WiFi.status() == WL_CONNECTED) {
       logLink();
+      usePublicDns();
       // Check name lookup now rather than discovering a dead DNS in the middle of a TLS
-      // connect (which only fails after ~18 s). If the router's DNS does not answer, use
-      // public resolvers from the start.
+      // connect. A failure here is only logged: the request retries once.
       IPAddress ip;
-      if (WiFi.hostByName("github.com", ip) != 1) {
+      if (WiFi.hostByName(probeHost.c_str(), ip) != 1) {
         delay(500);
-        if (WiFi.hostByName("github.com", ip) != 1) {
-          Serial.println("Cloud: DNS lookup failed after joining");
-          useFallbackDns();
-        }
+        if (WiFi.hostByName(probeHost.c_str(), ip) != 1) Serial.printf("Cloud: DNS lookup of %s failed after joining\n", probeHost.c_str());
       }
       return true;
     }
@@ -86,8 +93,8 @@ void EspHttp::disconnect() {
 
 HttpResponse EspHttp::send(const HttpRequest &req) {
   HttpResponse res = sendOnce(req);
-  if (res.code < 0) {  // network-level failure (DNS, TLS connect): retry once on public DNS
-    useFallbackDns();
+  if (res.code < 0) {  // network-level failure (DNS, TLS connect): retry once
+    delay(500);
     res = sendOnce(req);
     if (res.code < 0) diagnose(req.url);
   }
@@ -110,6 +117,7 @@ HttpResponse EspHttp::sendOnce(const HttpRequest &req) {
     bool began;
     if (https) {
       secure.setCACertBundle(rootca_crt_bundle_start, rootca_crt_bundle_end - rootca_crt_bundle_start);
+      secure.setHandshakeTimeout(CONNECT_TIMEOUT_MS / 1000);  // seconds
       began = http.begin(secure, url.c_str());
     } else {
       began = http.begin(plain, url.c_str());
@@ -119,7 +127,7 @@ HttpResponse EspHttp::sendOnce(const HttpRequest &req) {
       return res;
     }
     http.setTimeout(HTTP_TIMEOUT_MS);
-    http.setConnectTimeout(HTTP_TIMEOUT_MS);
+    http.setConnectTimeout(CONNECT_TIMEOUT_MS);
     http.setReuse(false);
     http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
     const char *keys[] = {"Location"};
