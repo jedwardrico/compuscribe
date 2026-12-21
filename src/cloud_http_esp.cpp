@@ -32,7 +32,25 @@ void EspHttp::disconnect() {
   WiFi.mode(WIFI_OFF);
 }
 
+// The router's DNS sometimes fails right after joining (DNS error -54). Pin public
+// resolvers behind the router's, keeping the DHCP address, so a retry can succeed.
+static void useFallbackDns() {
+  IPAddress gw = WiFi.gatewayIP();
+  WiFi.config(WiFi.localIP(), gw, WiFi.subnetMask(), IPAddress(1, 1, 1, 1), IPAddress(8, 8, 8, 8));
+  Serial.println("Cloud: using fallback DNS 1.1.1.1 / 8.8.8.8");
+  delay(300);
+}
+
 HttpResponse EspHttp::send(const HttpRequest &req) {
+  HttpResponse res = sendOnce(req);
+  if (res.code < 0) {  // network-level failure (DNS, TLS connect): retry once on public DNS
+    useFallbackDns();
+    res = sendOnce(req);
+  }
+  return res;
+}
+
+HttpResponse EspHttp::sendOnce(const HttpRequest &req) {
   HttpResponse res;
   bool https = req.url.compare(0, 8, "https://") == 0;
   WiFiClientSecure secure;
