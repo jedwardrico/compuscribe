@@ -266,7 +266,7 @@ def draw_status():
     row_y = PANEL_Y + 2
     left, right = f"Pg {page}", f"of {pages}"
     draw_bold((10, row_y), left, font_small)
-    draw_bold((SCREEN_W - 10 - font_small.getlength(right), row_y), right, font_small)
+    draw_bold((SCREEN_W - 22 - font_small.getlength(right), row_y), right, font_small)
     x0, x1, mid = 90, SCREEN_W - 90, row_y + 10
     display_draw.line((x0, mid, x1, mid), fill=0)
     marker_w = 40
@@ -276,7 +276,7 @@ def draw_status():
 
     # the divider between the text and the stats
     div_y = PANEL_Y + 28
-    display_draw.line((10, div_y, SCREEN_W - 10, div_y), fill=0, width=2)
+    display_draw.line((10, div_y, SCREEN_W - 22, div_y), fill=0, width=2)
 
     # stats row
     words = word_count()
@@ -297,7 +297,7 @@ def draw_status():
     # battery, bottom right
     label = battery_label()
     if label:
-        draw_bold((SCREEN_W - 10 - font_small.getlength(label), label_y + 28), label, font_small, LABEL_BOLD)
+        draw_bold((SCREEN_W - 22 - font_small.getlength(label), label_y + 28), label, font_small, LABEL_BOLD)
 
 def draw_browser():
     visible = lines_on_screen - 2
@@ -317,12 +317,12 @@ def draw_browser():
             date, words = browse_info.get(name, ("", 0))
             wtext = f"{words:,} word{'' if words == 1 else 's'}"
             display_draw.text((580, y + 5), date, font=font_status, fill=0)
-            display_draw.text((SCREEN_W - 10 - font_status.getlength(wtext), y + 5), wtext, font=font_status, fill=0)
+            display_draw.text((SCREEN_W - 22 - font_status.getlength(wtext), y + 5), wtext, font=font_status, fill=0)
         y += linespacing
     # page indicator for long lists
     if len(browse_files) > visible:
         pg = f"{browse_index // visible + 1}/{math.ceil(len(browse_files) / visible)}"
-        display_draw.text((SCREEN_W - 10 - font_small.getlength(pg), INPUT_Y + 8), pg, font=font_small, fill=0)
+        display_draw.text((SCREEN_W - 22 - font_small.getlength(pg), INPUT_Y + 8), pg, font=font_small, fill=0)
 
 def draw_input_text(y, text, cursor):
     """Draw an input line with styles; the cursor itself is always drawn plain."""
