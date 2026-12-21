@@ -10,6 +10,8 @@
 // the clock has been set.
 #pragma once
 
+#include <stdint.h>
+
 #include <functional>
 #include <string>
 #include <time.h>
@@ -44,6 +46,14 @@ class DocStore {
 
   struct Info { std::string date; size_t words; };
   Info docInfo(const std::string &name);
+
+  // Writing time per document, kept in /times.txt (not in /documents, so USB and cloud
+  // copies are not affected). total = every session added up, active = time spent
+  // actually typing. The name "" is text that has not been saved under a name yet.
+  struct WriteTime { uint32_t totalSecs = 0, activeSecs = 0; };
+  WriteTime loadTimes(const std::string &name);
+  void saveTimes(const std::string &name, const WriteTime &t);
+  void forgetTimes(const std::string &name);
 
   void rememberCurrent(const std::string &name);  // "" = none
   std::string loadCurrentName();                  // "" if none / file missing

@@ -65,6 +65,9 @@ static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
   if (name.size() > DocStore::MAX_NAME_LEN) name = name.substr(0, DocStore::MAX_NAME_LEN - 1) + "~";
   drawCentered(f, F_NAME, SCREEN_W / 2.0f, nameY, name, STATUS_BOLD);
 
+  // total writing time over all sessions, bottom left
+  drawText(f, F_SMALL, 10, nameY + F_NAME.ascent - F_SMALL.ascent, "Total " + ed.totalTime(), LABEL_BOLD);
+
   // battery, bottom right
   std::string label = batteryLabel(bat);
   if (!label.empty()) drawRightAligned(f, F_SMALL, SCREEN_W - 22, nameY + F_NAME.ascent - F_SMALL.ascent, label, LABEL_BOLD);
