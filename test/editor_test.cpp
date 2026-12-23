@@ -214,6 +214,16 @@ int main() {
     press(ne, KeyType::Up, MOD_CTRL); CHECK(ne.navRow() == 3);
     press(ne, KeyType::Up, MOD_CTRL); CHECK(ne.navRow() == 2);
     press(ne, KeyType::Up, MOD_CTRL); CHECK(ne.navRow() == 1);
+    // Ctrl+A / Ctrl+L: start / end of the line
+    press(ne, KeyType::Right); press(ne, KeyType::Right);
+    ctrl(ne, 'l'); CHECK(ne.navRow() == 1 && ne.navCol() == 11);
+    ctrl(ne, 'a'); CHECK(ne.navRow() == 1 && ne.navCol() == 0);
+    // Ctrl+Shift+Up/Down: the next line after a blank line (row 3, "third")
+    press(ne, KeyType::Up, MOD_CTRL | MOD_SHIFT); CHECK(ne.navRow() == 0);
+    press(ne, KeyType::Down, MOD_CTRL | MOD_SHIFT); CHECK(ne.navRow() == 3 && ne.navCol() == 0);
+    press(ne, KeyType::Down, MOD_CTRL | MOD_SHIFT); CHECK(ne.navRow() == -1);
+    press(ne, KeyType::Up, MOD_CTRL | MOD_SHIFT); CHECK(ne.navRow() == 3);
+    press(ne, KeyType::Up, MOD_CTRL | MOD_SHIFT); CHECK(ne.navRow() == 0);
   }
 
   press(ed, KeyType::Down, MOD_SHIFT); press(ed, KeyType::Down, MOD_SHIFT); press(ed, KeyType::Down, MOD_SHIFT);

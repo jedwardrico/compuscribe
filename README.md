@@ -71,7 +71,7 @@ Rough order of work:
 
 Same as the Pi version. Typing, Enter (ends a line and saves), Backspace;
 **arrow keys** move the cursor a line (Up/Down) or a character (Left/Right, wrapping
-to the neighbouring line) and the page follows it, **Shift+arrow** moves a whole page; **Ctrl+B/I/U** bold, italic, underline;
+to the neighbouring line) and the page follows it, **Shift+arrow** moves a whole page; **Ctrl+A** / **Ctrl+L** start / end of the line, **Ctrl+Shift+Up/Down** jump to the next line after a blank line; **Ctrl+B/I/U** bold, italic, underline;
 **Ctrl+S** save (asks for a name the first time), **Ctrl+R** rename, **Ctrl+O** open
 (Up/Down choose, Shift = a page, Enter open, Delete then y/n, Esc cancel),
 **Ctrl+N** new file, **Ctrl+E** back up saved files to the cloud (Dropbox, Google Drive or WebDAV, see

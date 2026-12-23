@@ -6,6 +6,8 @@
 //   typing        text; Enter ends a line; Backspace deletes
 //   Arrow keys    move the cursor a line / character (Shift+arrow = a page); typing, Backspace and Enter edit at the cursor
 //                 Ctrl+Left/Right = a word, Ctrl+Up/Down = a paragraph
+//                 Ctrl+Shift+Up/Down = the next line after a blank line
+//                 Ctrl+A / Ctrl+L = start / end of the line
 //   Ctrl+B/I/U    bold / italic / underline
 //   Ctrl+S        save (asks for a name the first time)
 //   Ctrl+R        rename / save as        Ctrl+O  open a saved file
