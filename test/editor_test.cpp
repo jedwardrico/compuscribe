@@ -1,6 +1,7 @@
 // Scenario tests for Editor + DocStore on a real folder.
 #include "doc_store.h"
 #include "editor.h"
+#include "textfmt.h"
 #include "host_storage.h"
 #include <stdio.h>
 #include <string>
@@ -29,9 +30,11 @@ int main() {
   Editor ed(docs, [] { return nowMs; });
   ed.begin();
 
-  // typing: Input redraw, Enter saves the working copy
+  // typing: Input redraw; Enter does not save (only Ctrl+S and the failsafes do)
   CHECK(typeStr(ed, "hello world") == Redraw::Input);
   CHECK(press(ed, KeyType::Enter) == Redraw::Display);
+  CHECK(!fs.exists("/cache.txt"));
+  ed.saveNow();
   CHECK_EQ(rd(fs, "/cache.txt"), "hello world\n");
   typeStr(ed, "second");
   CHECK(ed.text().lines().size() == 1 && ed.text().input() == "second");
@@ -66,6 +69,7 @@ int main() {
   // formatting is stored as Markdown
   ctrl(ed, 'b'); typeStr(ed, " bold"); ctrl(ed, 'b'); typeStr(ed, " x"); ctrl(ed, 'i'); typeStr(ed, "it");
   press(ed, KeyType::Enter);
+  ctrl(ed, 's'); ed.takeConsole();
   CHECK_EQ(rd(fs, "/documents/My Doc_.md"), "hello world\nsecond **bold** x*it*\n");
 
   // Ctrl+S on a saved document: message, then a redraw a second later removes it
@@ -144,23 +148,84 @@ int main() {
   CHECK(ed.mode() == Mode::Edit && ed.docName().empty() && ed.text().lines().empty());
   CHECK_EQ(ed.takeConsole(), "[New]");
 
-  // pages: 30 lines = 3 pages; arrows scroll, typing while scrolled draws nothing
+  // pages: 30 lines = 3 pages; the cursor moves a line at a time, Shift+arrow a page
   for (int i = 0; i < 30; i++) { typeStr(ed, "line"); press(ed, KeyType::Enter); }
   CHECK(ed.totalPages() == 3 && ed.currentPage() == 3 && ed.scroll() == 1);
-  CHECK(press(ed, KeyType::Up) == Redraw::Display && ed.scroll() == 2 && ed.currentPage() == 2);
-  press(ed, KeyType::Left); press(ed, KeyType::Left);
-  CHECK(ed.scroll() == 3 && ed.currentPage() == 1);  // capped at the first page
-  CHECK(typeStr(ed, "x") == Redraw::None);
-  CHECK(press(ed, KeyType::Enter) == Redraw::Display && ed.scroll() == 1);  // Enter jumps back, no new line
-  CHECK(ed.text().lines().size() == 30);
-  press(ed, KeyType::Down);
+  CHECK(press(ed, KeyType::Up) == Redraw::Display && ed.navRow() == 29 && ed.scroll() == 1);
+  CHECK(ed.navCol() == 0);
+  press(ed, KeyType::Left);  // start of a line: wraps to the end of the one above
+  CHECK(ed.navRow() == 28 && ed.navCol() == 4);
+  press(ed, KeyType::Left);
+  CHECK(ed.navRow() == 28 && ed.navCol() == 3);
+  press(ed, KeyType::Right); press(ed, KeyType::Right);  // end of line: on to the next
+  CHECK(ed.navRow() == 29 && ed.navCol() == 0);
+  press(ed, KeyType::Down);  // back on the input line
+  CHECK(ed.navRow() == -1);
+  CHECK(press(ed, KeyType::Down) == Redraw::None);
+  CHECK(press(ed, KeyType::Up, MOD_SHIFT) == Redraw::Display && ed.navRow() == 16 && ed.scroll() == 1);
+  press(ed, KeyType::Up, MOD_SHIFT);
+  CHECK(ed.navRow() == 2 && ed.scroll() == 2);
+  press(ed, KeyType::Up, MOD_SHIFT);
+  CHECK(ed.navRow() == 0 && ed.scroll() == 3 && ed.currentPage() == 1);  // capped at the first line
+  CHECK(press(ed, KeyType::Up) == Redraw::None);
+  // typing and Backspace edit the line under the cursor
+  CHECK(typeStr(ed, "x") == Redraw::Display && ed.text().lines()[0] == "xline" && ed.navCol() == 1);
+  press(ed, KeyType::Backspace);
+  CHECK(ed.text().lines()[0] == "line" && ed.navCol() == 0);
+  press(ed, KeyType::Right); press(ed, KeyType::Right);
+  press(ed, KeyType::Enter);  // splits the line at the cursor
+  CHECK(ed.text().lines().size() == 31 && ed.text().lines()[0] == "li" && ed.text().lines()[1] == "ne");
+  CHECK(ed.navRow() == 1 && ed.navCol() == 0);
+  press(ed, KeyType::Backspace);  // joins it back
+  CHECK(ed.text().lines().size() == 30 && ed.text().lines()[0] == "line" && ed.navRow() == 0 && ed.navCol() == 2);
+  for (int i = 0; i < 15; i++) typeStr(ed, "wxyz ");  // overflow wraps at a space and flows down
+  bool fits = true;
+  for (auto &l : ed.text().lines()) fits = fits && textfmt::visLen(l) <= TextBuffer::COLS;
+  CHECK(fits && ed.navRow() >= 1 && ed.text().lines()[0].substr(0, 7) == "liwxyz ");
+  for (int i = 0; i < 75; i++) press(ed, KeyType::Backspace);
+  CHECK(ed.text().lines()[0].substr(0, 2) == "li" && ed.navRow() == 0 && ed.navCol() == 2);
+  // Ctrl+Left/Right move by word, Ctrl+Up/Down by paragraph
+  {
+    std::filesystem::remove_all(root + "_nav");
+    HostStorage nfs(root + "_nav");
+    DocStore nd(nfs);
+    Editor ne(nd, [] { return nowMs; });
+    ne.begin();
+    typeStr(ne, "one two  three"); press(ne, KeyType::Enter);
+    typeStr(ne, "second para"); press(ne, KeyType::Enter);
+    press(ne, KeyType::Enter);
+    typeStr(ne, "third"); press(ne, KeyType::Enter);
+    press(ne, KeyType::Up);  // row 3 ("third"), col 0
+    press(ne, KeyType::Left);  // end of the blank line (row 2)
+    CHECK(ne.navRow() == 2);
+    press(ne, KeyType::Up); press(ne, KeyType::Up);
+    CHECK(ne.navRow() == 0 && ne.navCol() == 0);
+    press(ne, KeyType::Right, MOD_CTRL); CHECK(ne.navCol() == 4);
+    press(ne, KeyType::Right, MOD_CTRL); CHECK(ne.navCol() == 9);
+    press(ne, KeyType::Right, MOD_CTRL); CHECK(ne.navCol() == 14);
+    press(ne, KeyType::Right, MOD_CTRL); CHECK(ne.navRow() == 1 && ne.navCol() == 0);
+    press(ne, KeyType::Left, MOD_CTRL); CHECK(ne.navRow() == 0 && ne.navCol() == 14);
+    press(ne, KeyType::Left, MOD_CTRL); CHECK(ne.navCol() == 9);
+    press(ne, KeyType::Left, MOD_CTRL); CHECK(ne.navCol() == 4);
+    press(ne, KeyType::Down, MOD_CTRL); CHECK(ne.navRow() == 1 && ne.navCol() == 0);
+    press(ne, KeyType::Down, MOD_CTRL); CHECK(ne.navRow() == 2);
+    press(ne, KeyType::Down, MOD_CTRL); CHECK(ne.navRow() == 3);
+    press(ne, KeyType::Down, MOD_CTRL); CHECK(ne.navRow() == -1);
+    press(ne, KeyType::Up, MOD_CTRL); CHECK(ne.navRow() == 3);
+    press(ne, KeyType::Up, MOD_CTRL); CHECK(ne.navRow() == 2);
+    press(ne, KeyType::Up, MOD_CTRL); CHECK(ne.navRow() == 1);
+  }
+
+  press(ed, KeyType::Down, MOD_SHIFT); press(ed, KeyType::Down, MOD_SHIFT); press(ed, KeyType::Down, MOD_SHIFT);
+  CHECK(ed.navRow() == -1);
+  press(ed, KeyType::Down, MOD_SHIFT);
   CHECK(ed.scroll() == 1);
 
   // everything comes back after a restart
   ed.saveNow();
   Editor ed2(docs, [] { return nowMs; });
   ed2.begin();
-  CHECK(ed2.text().lines().size() == 30);
+  CHECK(ed2.text().lines() == ed.text().lines());
 
   // session time and power down
   nowMs = 100000; Editor ed3(docs, [] { return nowMs; }); ed3.begin();

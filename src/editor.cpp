@@ -8,7 +8,7 @@ void Editor::begin() {
   docs_.begin();
   text_.setLines(docs_.loadWorking());
   doc_ = docs_.loadCurrentName();
-  scroll_ = 1;
+  resetNav();
   mode_ = Mode::Edit;
   startSession(docs_.loadTimes(doc_));
 }
@@ -97,7 +97,7 @@ Redraw Editor::endModal(const char *msg) {
 Redraw Editor::openDocument(const std::string &name) {
   archiveCurrent();
   text_.setLines(docs_.loadDoc(name));
-  scroll_ = 1;
+  resetNav();
   setCurrent(name);
   docs_.saveWorking(text_.lines());
   startSession(docs_.loadTimes(name));
@@ -256,7 +256,7 @@ void Editor::reloadAfterTransfer() {
   if (doc_.empty()) return;
   if (docs_.docExists(doc_)) {
     text_.setLines(docs_.loadDoc(doc_));
-    scroll_ = 1;
+    resetNav();
     docs_.saveWorking(text_.lines());
   } else {
     setCurrent("");  // deleted from the PC: the text stays, unnamed
@@ -268,7 +268,7 @@ Redraw Editor::newDocument() {
   mode_ = Mode::Edit;
   archiveCurrent();
   text_.clear();
-  scroll_ = 1;
+  resetNav();
   setCurrent("");
   docs_.saveWorking(text_.lines());
   startSession(DocStore::WriteTime());
@@ -278,35 +278,151 @@ Redraw Editor::newDocument() {
 }
 
 Redraw Editor::editKey(const KeyEvent &e) {
-  if (e.mods & MOD_CTRL) return ctrlKey(e);
   if (e.mods & (MOD_ALT | MOD_GUI)) return Redraw::None;
+  if ((e.mods & MOD_CTRL) && (e.type == KeyType::Up || e.type == KeyType::Down || e.type == KeyType::Left ||
+                              e.type == KeyType::Right))
+    return moveCursor(e);
+  if (e.mods & MOD_CTRL) return ctrlKey(e);
   if (e.type == KeyType::Char || e.type == KeyType::Tab || e.type == KeyType::Backspace || e.type == KeyType::Enter)
     noteTyping();
+  if (navRow_ >= 0) {  // editing inside the text
+    bool edited = true;
+    switch (e.type) {
+      case KeyType::Char: text_.insertAt(navRow_, navCol_, e.ch); break;
+      case KeyType::Tab: text_.insertAt(navRow_, navCol_, ' '); text_.insertAt(navRow_, navCol_, ' '); break;
+      case KeyType::Backspace: text_.backspaceAt(navRow_, navCol_); break;
+      case KeyType::Enter: text_.splitAt(navRow_, navCol_); break;
+      default: edited = false; break;
+    }
+    if (edited) {
+      navDesired_ = navCol_;
+      scroll_ = (int)(text_.lines().size() - navRow_ + TextBuffer::LINES_ON_SCREEN - 1) / TextBuffer::LINES_ON_SCREEN;
+      return Redraw::Display;
+    }
+  }
   bool linesChanged = false;
   switch (e.type) {
     case KeyType::Char: linesChanged = text_.typeChar(e.ch); break;
     case KeyType::Tab: linesChanged = text_.typeTab(); break;
     case KeyType::Backspace: text_.backspace(); break;
     case KeyType::Enter:
-      if (scroll_ > 1) {  // reviewing older text: jump back to the newest page
-        scroll_ = 1;
-        return Redraw::Display;
-      }
       text_.enter();
-      saveCurrent();
-      return Redraw::Display;
-    case KeyType::Down:
-    case KeyType::Right:
-      scroll_ = scroll_ - 1 < 1 ? 1 : scroll_ - 1;
       return Redraw::Display;
     case KeyType::Up:
+    case KeyType::Down:
     case KeyType::Left:
-      scroll_ = scroll_ + 1 > totalPages() ? totalPages() : scroll_ + 1;
-      return Redraw::Display;
+    case KeyType::Right: return moveCursor(e);
     default: return Redraw::None;
   }
   if (linesChanged) return Redraw::Display;
   return scroll_ == 1 ? Redraw::Input : Redraw::None;  // no input line while reviewing older pages
+}
+
+void Editor::resetNav() {
+  navRow_ = -1;
+  navCol_ = navDesired_ = 0;
+  scroll_ = 1;
+}
+
+// Move the cursor around the text. Rows are the finished lines, then the input line
+// (row n, where typing happens). Up/Down move a line, Left/Right a character and wrap
+// to the neighbouring line; holding Shift moves a whole page.
+Redraw Editor::moveCursor(const KeyEvent &e) {
+  const auto &lines = text_.lines();
+  int n = (int)lines.size();
+  if (n == 0) return Redraw::None;
+  bool page = (e.mods & MOD_SHIFT) != 0;
+  bool ctrl = (e.mods & MOD_CTRL) != 0;
+  int pos = navRow_ < 0 ? n : navRow_;
+  int col = navRow_ < 0 ? 0 : navCol_;
+  int len = pos < n ? (int)textfmt::visLen(lines[pos]) : 0;
+  int newPos = pos, newCol = col;
+  bool vertical = false;
+  if (ctrl) {
+    if (e.type == KeyType::Left || e.type == KeyType::Right) {
+      // by word, on the text without style markers
+      std::string t = pos < n ? textfmt::stripMarkers(lines[pos]) : "";
+      if (e.type == KeyType::Left) {
+        if (col == 0) {
+          if (pos > 0) { newPos = pos - 1; newCol = (int)textfmt::visLen(lines[newPos]); }
+        } else {
+          int c = col;
+          while (c > 0 && t[c - 1] == ' ') c--;
+          while (c > 0 && t[c - 1] != ' ') c--;
+          newCol = c;
+        }
+      } else if (pos < n) {
+        int c = col;
+        if (c >= len) { newPos = pos + 1; newCol = 0; }
+        else {
+          while (c < len && t[c] != ' ') c++;
+          while (c < len && t[c] == ' ') c++;
+          newCol = c;
+        }
+      }
+      navDesired_ = newCol;
+    } else {
+      // by paragraph: to its first line; a paragraph ends at a blank line, or where the
+      // next line's first word would have fitted (so the line was ended with Enter)
+      auto startsPara = [&](int r) {
+        if (r <= 0) return true;
+        const std::string a = textfmt::stripMarkers(lines[r - 1]);
+        if (a.empty() || lines[r].empty()) return true;
+        std::string b = textfmt::stripMarkers(lines[r]);
+        size_t w = b.find(' ');
+        if (w == std::string::npos) w = b.size();
+        return a.size() + 1 + w <= TextBuffer::COLS;
+      };
+      vertical = true;
+      if (e.type == KeyType::Up) {
+        newPos = pos - 1;
+        if (pos < n && col > 0 && startsPara(pos)) newPos = pos;
+        else while (newPos > 0 && !startsPara(newPos)) newPos--;
+        if (pos == n && n > 0 && newPos == pos - 1 && newPos < 0) newPos = 0;
+      } else {
+        newPos = pos + 1;
+        while (newPos < n && !startsPara(newPos)) newPos++;
+      }
+      newCol = 0;
+      navDesired_ = 0;
+    }
+  } else if (page) {
+    int step = TextBuffer::LINES_ON_SCREEN;
+    bool back = e.type == KeyType::Up || e.type == KeyType::Left;
+    newPos = back ? pos - step : pos + step;
+    vertical = true;
+  } else {
+    switch (e.type) {
+      case KeyType::Up: newPos = pos - 1; vertical = true; break;
+      case KeyType::Down: newPos = pos + 1; vertical = true; break;
+      case KeyType::Left:
+        if (pos == n) { newPos = n - 1; newCol = (int)textfmt::visLen(lines[newPos]); }
+        else if (col > 0) newCol = col - 1;
+        else if (pos > 0) { newPos = pos - 1; newCol = (int)textfmt::visLen(lines[newPos]); }
+        break;
+      case KeyType::Right:
+        if (pos == n) break;
+        if (col < len) newCol = col + 1;
+        else { newPos = pos + 1; newCol = 0; }
+        break;
+      default: break;
+    }
+    if (!vertical) navDesired_ = newCol;
+  }
+  if (newPos < 0) newPos = 0;
+  if (newPos > n) newPos = n;
+  if (vertical && !ctrl) newCol = navDesired_;
+  if (newPos == pos && (newPos == n || newCol == col)) return Redraw::None;
+  if (newPos >= n) {
+    resetNav();
+  } else {
+    int l = (int)textfmt::visLen(lines[newPos]);
+    if (newCol > l) newCol = l;
+    navRow_ = newPos;
+    navCol_ = newCol;
+    scroll_ = (n - newPos + TextBuffer::LINES_ON_SCREEN - 1) / TextBuffer::LINES_ON_SCREEN;
+  }
+  return Redraw::Display;
 }
 
 Redraw Editor::tick() {
