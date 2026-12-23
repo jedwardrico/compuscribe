@@ -30,9 +30,11 @@ int main() {
   Editor ed(docs, [] { return nowMs; });
   ed.begin();
 
-  // typing: Input redraw, Enter saves the working copy
+  // typing: Input redraw; Enter does not save (only Ctrl+S and the failsafes do)
   CHECK(typeStr(ed, "hello world") == Redraw::Input);
   CHECK(press(ed, KeyType::Enter) == Redraw::Display);
+  CHECK(!fs.exists("/cache.txt"));
+  ed.saveNow();
   CHECK_EQ(rd(fs, "/cache.txt"), "hello world\n");
   typeStr(ed, "second");
   CHECK(ed.text().lines().size() == 1 && ed.text().input() == "second");
@@ -67,6 +69,7 @@ int main() {
   // formatting is stored as Markdown
   ctrl(ed, 'b'); typeStr(ed, " bold"); ctrl(ed, 'b'); typeStr(ed, " x"); ctrl(ed, 'i'); typeStr(ed, "it");
   press(ed, KeyType::Enter);
+  ctrl(ed, 's'); ed.takeConsole();
   CHECK_EQ(rd(fs, "/documents/My Doc_.md"), "hello world\nsecond **bold** x*it*\n");
 
   // Ctrl+S on a saved document: message, then a redraw a second later removes it

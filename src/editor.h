@@ -3,7 +3,7 @@
 // Arduino calls): feed it key events and it tells you what to redraw.
 //
 // Keys, as on the Pi:
-//   typing        text; Enter ends a line (and saves); Backspace deletes
+//   typing        text; Enter ends a line; Backspace deletes
 //   Arrow keys    move the cursor a line / character (Shift+arrow = a page); typing, Backspace and Enter edit at the cursor
 //                 Ctrl+Left/Right = a word, Ctrl+Up/Down = a paragraph
 //   Ctrl+B/I/U    bold / italic / underline

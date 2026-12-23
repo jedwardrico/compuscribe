@@ -307,7 +307,6 @@ Redraw Editor::editKey(const KeyEvent &e) {
     case KeyType::Backspace: text_.backspace(); break;
     case KeyType::Enter:
       text_.enter();
-      saveCurrent();
       return Redraw::Display;
     case KeyType::Up:
     case KeyType::Down:
