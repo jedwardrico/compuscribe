@@ -238,6 +238,14 @@ Redraw Editor::ctrlKey(const KeyEvent &e) {
     case 'i': text_.toggleFormat(textfmt::ITALIC); return Redraw::Input;
     case 'u': text_.toggleFormat(textfmt::UNDERLINE); return Redraw::Input;
     case 'n': return newDocument();
+    case 'a':  // start of the line (only on a finished line; the input line is typed at its end)
+    case 'l': {  // end of the line
+      if (navRow_ < 0) return Redraw::None;
+      int col = e.ch == 'a' ? 0 : (int)textfmt::visLen(text_.lines()[navRow_]);
+      if (col == navCol_) return Redraw::None;
+      navCol_ = navDesired_ = col;
+      return Redraw::Display;
+    }
     case 'e':
       if (!doc_.empty()) saveCurrent();  // text that was never named is not uploaded, as on the Pi
       backup_ = true;
@@ -361,6 +369,21 @@ Redraw Editor::moveCursor(const KeyEvent &e) {
         }
       }
       navDesired_ = newCol;
+    } else if (page) {
+      // Ctrl+Shift+Up/Down: to the next line that follows a completely blank line
+      auto afterBlank = [&](int r) {
+        return r > 0 && textfmt::stripMarkers(lines[r - 1]).empty() && !textfmt::stripMarkers(lines[r]).empty();
+      };
+      vertical = true;
+      if (e.type == KeyType::Up) {
+        newPos = pos - 1;
+        while (newPos > 0 && !afterBlank(newPos)) newPos--;
+      } else {
+        newPos = pos + 1;
+        while (newPos < n && !afterBlank(newPos)) newPos++;
+      }
+      newCol = 0;
+      navDesired_ = 0;
     } else {
       // by paragraph: to its first line; a paragraph ends at a blank line, or where the
       // next line's first word would have fitted (so the line was ended with Enter)
