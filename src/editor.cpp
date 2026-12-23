@@ -282,16 +282,28 @@ Redraw Editor::editKey(const KeyEvent &e) {
   if (e.mods & (MOD_ALT | MOD_GUI)) return Redraw::None;
   if (e.type == KeyType::Char || e.type == KeyType::Tab || e.type == KeyType::Backspace || e.type == KeyType::Enter)
     noteTyping();
+  if (navRow_ >= 0) {  // editing inside the text
+    bool edited = true;
+    switch (e.type) {
+      case KeyType::Char: text_.insertAt(navRow_, navCol_, e.ch); break;
+      case KeyType::Tab: text_.insertAt(navRow_, navCol_, ' '); text_.insertAt(navRow_, navCol_, ' '); break;
+      case KeyType::Backspace: text_.backspaceAt(navRow_, navCol_); break;
+      case KeyType::Enter: text_.splitAt(navRow_, navCol_); break;
+      default: edited = false; break;
+    }
+    if (edited) {
+      navDesired_ = navCol_;
+      scroll_ = (int)(text_.lines().size() - navRow_ + TextBuffer::LINES_ON_SCREEN - 1) / TextBuffer::LINES_ON_SCREEN;
+      if (e.type == KeyType::Enter) saveCurrent();
+      return Redraw::Display;
+    }
+  }
   bool linesChanged = false;
   switch (e.type) {
     case KeyType::Char: linesChanged = text_.typeChar(e.ch); break;
     case KeyType::Tab: linesChanged = text_.typeTab(); break;
     case KeyType::Backspace: text_.backspace(); break;
     case KeyType::Enter:
-      if (navRow_ >= 0 || scroll_ > 1) {  // reviewing older text: jump back to the end
-        resetNav();
-        return Redraw::Display;
-      }
       text_.enter();
       saveCurrent();
       return Redraw::Display;

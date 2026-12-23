@@ -28,6 +28,14 @@ class TextBuffer {
   bool backspace();
   void toggleFormat(char marker);  // Ctrl+B / Ctrl+I / Ctrl+U
 
+  // Editing a finished line in place. (row, col) is the cursor (col counts visible
+  // characters) and is updated. A line that grows past COLS is wrapped, with the
+  // overflow going onto a new line below; Backspace at the start of a line joins it
+  // to the one above; Enter splits the line at the cursor.
+  void insertAt(int &row, int &col, char c);
+  void backspaceAt(int &row, int &col);
+  void splitAt(int &row, int &col);
+
   const std::vector<std::string> &lines() const { return lines_; }
   const std::string &input() const { return input_; }
   size_t cursor() const { return cursor_; }
@@ -47,6 +55,7 @@ class TextBuffer {
 
  private:
   void insert(char c);
+  void wrapRow(int &row, int &col);
   void pushInputAndRestart();  // push whole input line, start a new one
   std::vector<std::string> lines_;
   std::string input_;

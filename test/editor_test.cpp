@@ -1,6 +1,7 @@
 // Scenario tests for Editor + DocStore on a real folder.
 #include "doc_store.h"
 #include "editor.h"
+#include "textfmt.h"
 #include "host_storage.h"
 #include <stdio.h>
 #include <string>
@@ -164,9 +165,24 @@ int main() {
   press(ed, KeyType::Up, MOD_SHIFT);
   CHECK(ed.navRow() == 0 && ed.scroll() == 3 && ed.currentPage() == 1);  // capped at the first line
   CHECK(press(ed, KeyType::Up) == Redraw::None);
-  CHECK(typeStr(ed, "x") == Redraw::None);
-  CHECK(press(ed, KeyType::Enter) == Redraw::Display && ed.scroll() == 1 && ed.navRow() == -1);  // Enter jumps back, no new line
-  CHECK(ed.text().lines().size() == 30);
+  // typing and Backspace edit the line under the cursor
+  CHECK(typeStr(ed, "x") == Redraw::Display && ed.text().lines()[0] == "xline" && ed.navCol() == 1);
+  press(ed, KeyType::Backspace);
+  CHECK(ed.text().lines()[0] == "line" && ed.navCol() == 0);
+  press(ed, KeyType::Right); press(ed, KeyType::Right);
+  press(ed, KeyType::Enter);  // splits the line at the cursor
+  CHECK(ed.text().lines().size() == 31 && ed.text().lines()[0] == "li" && ed.text().lines()[1] == "ne");
+  CHECK(ed.navRow() == 1 && ed.navCol() == 0);
+  press(ed, KeyType::Backspace);  // joins it back
+  CHECK(ed.text().lines().size() == 30 && ed.text().lines()[0] == "line" && ed.navRow() == 0 && ed.navCol() == 2);
+  for (int i = 0; i < 15; i++) typeStr(ed, "wxyz ");  // overflow wraps at a space and flows down
+  bool fits = true;
+  for (auto &l : ed.text().lines()) fits = fits && textfmt::visLen(l) <= TextBuffer::COLS;
+  CHECK(fits && ed.navRow() >= 1 && ed.text().lines()[0].substr(0, 7) == "liwxyz ");
+  for (int i = 0; i < 75; i++) press(ed, KeyType::Backspace);
+  CHECK(ed.text().lines()[0].substr(0, 2) == "li" && ed.navRow() == 0 && ed.navCol() == 2);
+  press(ed, KeyType::Down, MOD_SHIFT); press(ed, KeyType::Down, MOD_SHIFT); press(ed, KeyType::Down, MOD_SHIFT);
+  CHECK(ed.navRow() == -1);
   press(ed, KeyType::Down, MOD_SHIFT);
   CHECK(ed.scroll() == 1);
 
@@ -174,7 +190,7 @@ int main() {
   ed.saveNow();
   Editor ed2(docs, [] { return nowMs; });
   ed2.begin();
-  CHECK(ed2.text().lines().size() == 30);
+  CHECK(ed2.text().lines() == ed.text().lines());
 
   // session time and power down
   nowMs = 100000; Editor ed3(docs, [] { return nowMs; }); ed3.begin();
