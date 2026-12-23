@@ -70,8 +70,8 @@ Rough order of work:
 ## Keys
 
 Same as the Pi version. Typing, Enter (ends a line and saves), Backspace;
-**Up/Left** scroll back a page, **Down/Right** forward (the Pi's arrow keys scroll
-pages, they do not move a cursor); **Ctrl+B/I/U** bold, italic, underline;
+**arrow keys** move the cursor a line (Up/Down) or a character (Left/Right, wrapping
+to the neighbouring line) and the page follows it, **Shift+arrow** moves a whole page; **Ctrl+B/I/U** bold, italic, underline;
 **Ctrl+S** save (asks for a name the first time), **Ctrl+R** rename, **Ctrl+O** open
 (Up/Down choose, Shift = a page, Enter open, Delete then y/n, Esc cancel),
 **Ctrl+N** new file, **Ctrl+E** back up saved files to the cloud (Dropbox, Google Drive or WebDAV, see

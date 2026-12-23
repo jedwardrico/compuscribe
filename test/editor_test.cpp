@@ -144,16 +144,30 @@ int main() {
   CHECK(ed.mode() == Mode::Edit && ed.docName().empty() && ed.text().lines().empty());
   CHECK_EQ(ed.takeConsole(), "[New]");
 
-  // pages: 30 lines = 3 pages; arrows scroll, typing while scrolled draws nothing
+  // pages: 30 lines = 3 pages; the cursor moves a line at a time, Shift+arrow a page
   for (int i = 0; i < 30; i++) { typeStr(ed, "line"); press(ed, KeyType::Enter); }
   CHECK(ed.totalPages() == 3 && ed.currentPage() == 3 && ed.scroll() == 1);
-  CHECK(press(ed, KeyType::Up) == Redraw::Display && ed.scroll() == 2 && ed.currentPage() == 2);
-  press(ed, KeyType::Left); press(ed, KeyType::Left);
-  CHECK(ed.scroll() == 3 && ed.currentPage() == 1);  // capped at the first page
+  CHECK(press(ed, KeyType::Up) == Redraw::Display && ed.navRow() == 29 && ed.scroll() == 1);
+  CHECK(ed.navCol() == 0);
+  press(ed, KeyType::Left);  // start of a line: wraps to the end of the one above
+  CHECK(ed.navRow() == 28 && ed.navCol() == 4);
+  press(ed, KeyType::Left);
+  CHECK(ed.navRow() == 28 && ed.navCol() == 3);
+  press(ed, KeyType::Right); press(ed, KeyType::Right);  // end of line: on to the next
+  CHECK(ed.navRow() == 29 && ed.navCol() == 0);
+  press(ed, KeyType::Down);  // back on the input line
+  CHECK(ed.navRow() == -1);
+  CHECK(press(ed, KeyType::Down) == Redraw::None);
+  CHECK(press(ed, KeyType::Up, MOD_SHIFT) == Redraw::Display && ed.navRow() == 16 && ed.scroll() == 1);
+  press(ed, KeyType::Up, MOD_SHIFT);
+  CHECK(ed.navRow() == 2 && ed.scroll() == 2);
+  press(ed, KeyType::Up, MOD_SHIFT);
+  CHECK(ed.navRow() == 0 && ed.scroll() == 3 && ed.currentPage() == 1);  // capped at the first line
+  CHECK(press(ed, KeyType::Up) == Redraw::None);
   CHECK(typeStr(ed, "x") == Redraw::None);
-  CHECK(press(ed, KeyType::Enter) == Redraw::Display && ed.scroll() == 1);  // Enter jumps back, no new line
+  CHECK(press(ed, KeyType::Enter) == Redraw::Display && ed.scroll() == 1 && ed.navRow() == -1);  // Enter jumps back, no new line
   CHECK(ed.text().lines().size() == 30);
-  press(ed, KeyType::Down);
+  press(ed, KeyType::Down, MOD_SHIFT);
   CHECK(ed.scroll() == 1);
 
   // everything comes back after a restart

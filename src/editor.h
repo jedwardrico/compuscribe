@@ -4,7 +4,7 @@
 //
 // Keys, as on the Pi:
 //   typing        text; Enter ends a line (and saves); Backspace deletes
-//   Up/Left       scroll back a page      Down/Right  scroll forward a page
+//   Arrow keys    move the cursor a line / character (Shift+arrow = a page)
 //   Ctrl+B/I/U    bold / italic / underline
 //   Ctrl+S        save (asks for a name the first time)
 //   Ctrl+R        rename / save as        Ctrl+O  open a saved file
@@ -55,6 +55,9 @@ class Editor {
   Mode mode() const { return mode_; }
   const TextBuffer &text() const { return text_; }
   int scroll() const { return scroll_; }
+  // Cursor in a finished line while reviewing (row, visible column); row -1 = on the input line.
+  int navRow() const { return navRow_; }
+  int navCol() const { return navCol_; }
   int totalPages() const { return text_.totalPages(); }
   int currentPage() const;
   const std::string &docName() const { return doc_; }   // "" = untitled
@@ -90,6 +93,8 @@ class Editor {
   Redraw promptKey(const KeyEvent &e);
   Redraw browseKey(const KeyEvent &e);
   Redraw ctrlKey(const KeyEvent &e);
+  Redraw moveCursor(const KeyEvent &e);
+  void resetNav();
   Redraw newDocument();
   Redraw endModal(const char *msg);
   Redraw finishPrompt();
@@ -111,6 +116,7 @@ class Editor {
   std::string doc_;
   Mode mode_ = Mode::Edit;
   int scroll_ = 1;
+  int navRow_ = -1, navCol_ = 0, navDesired_ = 0;
   std::string console_;
   uint32_t sessionStartMs_ = 0;
   DocStore::WriteTime baseTimes_;  // time from earlier sessions of the open document

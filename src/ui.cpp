@@ -121,7 +121,9 @@ static void drawInputLine(uint8_t *f, const Editor &ed) {
   if (cur > text.size()) cur = text.size();
   textfmt::State st;
   int x = drawFormatted(f, F_TEXT, MARGIN_X, INPUT_Y, text.substr(0, cur), st);
-  drawRun(f, F_TEXT, x, INPUT_Y, "|", 1);
+  if (ed.navRow() < 0) {  // the cursor is elsewhere while reviewing older lines
+    drawRun(f, F_TEXT, x, INPUT_Y, "|", 1);
+  }
   x += F_TEXT.w;
   drawFormatted(f, F_TEXT, x, INPUT_Y, text.substr(cur), st);
 }
@@ -141,6 +143,19 @@ void renderDisplay(uint8_t *f, Editor &ed, const BatteryInfo &bat) {
     for (auto it = vis.rbegin(); it != vis.rend(); ++it, y -= LINE_H) {
       textfmt::State st;
       drawFormatted(f, F_TEXT, MARGIN_X, y, it->substr(0, textfmt::rawIndex(*it, TextBuffer::COLS)), st);
+    }
+    if (ed.navRow() >= 0) {  // cursor bar between characters of a finished line
+      int n = (int)ed.text().lines().size();
+      int page = ed.scroll();
+      int start = n - TextBuffer::LINES_ON_SCREEN * page;
+      if (start < 0) start = 0;
+      int shown = (int)vis.size();
+      int idx = ed.navRow() - start;
+      if (idx >= 0 && idx < shown) {
+        int cy = INPUT_Y - LINE_H * (shown - idx);
+        int cx = MARGIN_X + ed.navCol() * F_TEXT.w;
+        fillRect(f, cx, cy, cx + 1, cy + F_TEXT.h - 1, true);
+      }
     }
   }
   if (showsInputLine(ed)) drawInputLine(f, ed);

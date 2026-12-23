@@ -8,7 +8,7 @@ void Editor::begin() {
   docs_.begin();
   text_.setLines(docs_.loadWorking());
   doc_ = docs_.loadCurrentName();
-  scroll_ = 1;
+  resetNav();
   mode_ = Mode::Edit;
   startSession(docs_.loadTimes(doc_));
 }
@@ -97,7 +97,7 @@ Redraw Editor::endModal(const char *msg) {
 Redraw Editor::openDocument(const std::string &name) {
   archiveCurrent();
   text_.setLines(docs_.loadDoc(name));
-  scroll_ = 1;
+  resetNav();
   setCurrent(name);
   docs_.saveWorking(text_.lines());
   startSession(docs_.loadTimes(name));
@@ -256,7 +256,7 @@ void Editor::reloadAfterTransfer() {
   if (doc_.empty()) return;
   if (docs_.docExists(doc_)) {
     text_.setLines(docs_.loadDoc(doc_));
-    scroll_ = 1;
+    resetNav();
     docs_.saveWorking(text_.lines());
   } else {
     setCurrent("");  // deleted from the PC: the text stays, unnamed
@@ -268,7 +268,7 @@ Redraw Editor::newDocument() {
   mode_ = Mode::Edit;
   archiveCurrent();
   text_.clear();
-  scroll_ = 1;
+  resetNav();
   setCurrent("");
   docs_.saveWorking(text_.lines());
   startSession(DocStore::WriteTime());
@@ -288,25 +288,79 @@ Redraw Editor::editKey(const KeyEvent &e) {
     case KeyType::Tab: linesChanged = text_.typeTab(); break;
     case KeyType::Backspace: text_.backspace(); break;
     case KeyType::Enter:
-      if (scroll_ > 1) {  // reviewing older text: jump back to the newest page
-        scroll_ = 1;
+      if (navRow_ >= 0 || scroll_ > 1) {  // reviewing older text: jump back to the end
+        resetNav();
         return Redraw::Display;
       }
       text_.enter();
       saveCurrent();
       return Redraw::Display;
-    case KeyType::Down:
-    case KeyType::Right:
-      scroll_ = scroll_ - 1 < 1 ? 1 : scroll_ - 1;
-      return Redraw::Display;
     case KeyType::Up:
+    case KeyType::Down:
     case KeyType::Left:
-      scroll_ = scroll_ + 1 > totalPages() ? totalPages() : scroll_ + 1;
-      return Redraw::Display;
+    case KeyType::Right: return moveCursor(e);
     default: return Redraw::None;
   }
   if (linesChanged) return Redraw::Display;
   return scroll_ == 1 ? Redraw::Input : Redraw::None;  // no input line while reviewing older pages
+}
+
+void Editor::resetNav() {
+  navRow_ = -1;
+  navCol_ = navDesired_ = 0;
+  scroll_ = 1;
+}
+
+// Move the cursor around the text. Rows are the finished lines, then the input line
+// (row n, where typing happens). Up/Down move a line, Left/Right a character and wrap
+// to the neighbouring line; holding Shift moves a whole page.
+Redraw Editor::moveCursor(const KeyEvent &e) {
+  const auto &lines = text_.lines();
+  int n = (int)lines.size();
+  if (n == 0) return Redraw::None;
+  bool page = (e.mods & MOD_SHIFT) != 0;
+  int pos = navRow_ < 0 ? n : navRow_;
+  int col = navRow_ < 0 ? 0 : navCol_;
+  int len = pos < n ? (int)textfmt::visLen(lines[pos]) : 0;
+  int newPos = pos, newCol = col;
+  bool vertical = false;
+  if (page) {
+    int step = TextBuffer::LINES_ON_SCREEN;
+    bool back = e.type == KeyType::Up || e.type == KeyType::Left;
+    newPos = back ? pos - step : pos + step;
+    vertical = true;
+  } else {
+    switch (e.type) {
+      case KeyType::Up: newPos = pos - 1; vertical = true; break;
+      case KeyType::Down: newPos = pos + 1; vertical = true; break;
+      case KeyType::Left:
+        if (pos == n) { newPos = n - 1; newCol = (int)textfmt::visLen(lines[newPos]); }
+        else if (col > 0) newCol = col - 1;
+        else if (pos > 0) { newPos = pos - 1; newCol = (int)textfmt::visLen(lines[newPos]); }
+        break;
+      case KeyType::Right:
+        if (pos == n) break;
+        if (col < len) newCol = col + 1;
+        else { newPos = pos + 1; newCol = 0; }
+        break;
+      default: break;
+    }
+    if (!vertical) navDesired_ = newCol;
+  }
+  if (newPos < 0) newPos = 0;
+  if (newPos > n) newPos = n;
+  if (vertical) newCol = navDesired_;
+  if (newPos == pos && (newPos == n || newCol == col)) return Redraw::None;
+  if (newPos >= n) {
+    resetNav();
+  } else {
+    int l = (int)textfmt::visLen(lines[newPos]);
+    if (newCol > l) newCol = l;
+    navRow_ = newPos;
+    navCol_ = newCol;
+    scroll_ = (n - newPos + TextBuffer::LINES_ON_SCREEN - 1) / TextBuffer::LINES_ON_SCREEN;
+  }
+  return Redraw::Display;
 }
 
 Redraw Editor::tick() {
