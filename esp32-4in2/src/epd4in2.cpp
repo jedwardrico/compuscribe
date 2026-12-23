@@ -1,0 +1,330 @@
+#include "epd4in2.h"
+
+#include <string.h>
+
+// LUTs copied from the Zerowriter project (new4in2part.py): Waveshare 4.2" V1 only.
+// Register order as in its set_lut(): 0x20 VCOM, 0x21 ww, 0x22 bw, 0x23 bb, 0x24 wb.
+
+static const uint8_t FAST_VCOM0[44] = {
+  0x00, 0x0E, 0x00, 0x00, 0x00, 0x01,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00,
+};
+
+static const uint8_t FAST_WW[42] = {
+  0xA0, 0x0E, 0x00, 0x00, 0x00, 0x01,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+static const uint8_t FAST_BW[42] = {
+  0xA0, 0x0E, 0x00, 0x00, 0x00, 0x01,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+static const uint8_t FAST_BB[42] = {
+  0x50, 0x0E, 0x00, 0x00, 0x00, 0x01,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+static const uint8_t FAST_WB[42] = {
+  0x50, 0x0E, 0x00, 0x00, 0x00, 0x01,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+static const uint8_t SLOW_VCOM0[44] = {
+  0x00, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x00, 0x0F, 0x0F, 0x00, 0x00, 0x01,
+  0x00, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00,
+};
+
+static const uint8_t SLOW_WW[42] = {
+  0x50, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x90, 0x0F, 0x0F, 0x00, 0x00, 0x01,
+  0xA0, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+static const uint8_t SLOW_BW[42] = {
+  0x50, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x90, 0x0F, 0x0F, 0x00, 0x00, 0x01,
+  0xA0, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+static const uint8_t SLOW_BB[42] = {
+  0x20, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x90, 0x0F, 0x0F, 0x00, 0x00, 0x01,
+  0x10, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+static const uint8_t SLOW_WB[42] = {
+  0xA0, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x90, 0x0F, 0x0F, 0x00, 0x00, 0x01,
+  0x50, 0x08, 0x08, 0x00, 0x00, 0x02,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+};
+
+namespace {
+uint8_t rev8(uint8_t b) {
+  b = (b & 0xF0) >> 4 | (b & 0x0F) << 4;
+  b = (b & 0xCC) >> 2 | (b & 0x33) << 2;
+  b = (b & 0xAA) >> 1 | (b & 0x55) << 1;
+  return b;
+}
+}  // namespace
+
+EPD4in2::EPD4in2(int8_t cs, int8_t dc, int8_t rst, int8_t busy, SPIClass &spi)
+    : spi_(spi), cs_(cs), dc_(dc), rst_(rst), busy_(busy) {}
+
+EPD4in2::~EPD4in2() { free(frame_); }
+
+bool EPD4in2::begin() {
+  if (!frame_) {
+    frame_ = (uint8_t *)malloc(FRAME_BYTES);  // 15 KB: internal RAM is fine
+    if (!frame_) return false;
+    memset(frame_, 0xFF, FRAME_BYTES);
+  }
+  pinMode(cs_, OUTPUT);
+  pinMode(dc_, OUTPUT);
+  pinMode(rst_, OUTPUT);
+  pinMode(busy_, INPUT);
+  digitalWrite(cs_, HIGH);
+  spi_.begin();  // default SCK/MOSI of the board variant
+  return true;
+}
+
+void EPD4in2::setPixel(int x, int y, bool black) {
+  if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
+  uint8_t mask = 0x80 >> (x & 7);
+  uint8_t &b = frame_[y * ROW_BYTES + (x >> 3)];
+  if (black) b &= ~mask; else b |= mask;
+}
+
+// --- low level ----------------------------------------------------------
+
+void EPD4in2::reset() {
+  // Zerowriter's reset: three pulses.
+  digitalWrite(rst_, HIGH);
+  delay(10);
+  for (int i = 0; i < 3; i++) {
+    digitalWrite(rst_, LOW);
+    delay(10);
+    digitalWrite(rst_, HIGH);
+    delay(10);
+  }
+}
+
+void EPD4in2::sendCommand(uint8_t cmd) {
+  spi_.beginTransaction(SPISettings(spiSpeedHz, MSBFIRST, SPI_MODE0));
+  digitalWrite(dc_, LOW);
+  digitalWrite(cs_, LOW);
+  spi_.transfer(cmd);
+  digitalWrite(cs_, HIGH);
+  spi_.endTransaction();
+}
+
+void EPD4in2::sendData(uint8_t data) {
+  spi_.beginTransaction(SPISettings(spiSpeedHz, MSBFIRST, SPI_MODE0));
+  digitalWrite(dc_, HIGH);
+  digitalWrite(cs_, LOW);
+  spi_.transfer(data);
+  digitalWrite(cs_, HIGH);
+  spi_.endTransaction();
+}
+
+void EPD4in2::sendLut(uint8_t cmd, const uint8_t *lut, size_t n) {
+  sendCommand(cmd);
+  for (size_t i = 0; i < n; i++) sendData(lut[i]);
+}
+
+// BUSY_N: 0 = busy, 1 = ready. The controller only updates the pin after a
+// "get status" (0x71) command, so send it before each look, like the Waveshare driver.
+void EPD4in2::readBusy() {
+  uint32_t start = millis();
+  sendCommand(0x71);
+  while (digitalRead(busy_) == LOW) {
+    if (millis() - start > busyTimeoutMs) {
+      Serial.printf("e-Paper BUSY still low after %lu ms, continuing\n", (unsigned long)busyTimeoutMs);
+      return;
+    }
+    sendCommand(0x71);
+    delay(1);
+  }
+}
+
+void EPD4in2::setLut(bool fast) {
+  const uint8_t *vcom = fast ? FAST_VCOM0 : SLOW_VCOM0;
+  const uint8_t *ww = fast ? FAST_WW : SLOW_WW;
+  const uint8_t *bw = fast ? FAST_BW : SLOW_BW;
+  const uint8_t *bb = fast ? FAST_BB : SLOW_BB;
+  const uint8_t *wb = fast ? FAST_WB : SLOW_WB;
+  sendLut(0x20, vcom, 44);  // VCOM
+  sendLut(0x21, ww, 42);    // ww
+  sendLut(0x22, bw, 42);    // bw
+  sendLut(0x23, bb, 42);    // bb (Zerowriter's register order)
+  sendLut(0x24, wb, 42);    // wb
+  partial_ = fast;
+}
+
+// Hardware init (same register values as Zerowriter's init()).
+void EPD4in2::wake() {
+  reset();
+
+  sendCommand(0x01);  // power setting
+  sendData(0x03);     // VDS_EN, VDG_EN
+  sendData(0x00);     // VCOM_HV, VGHL_LV
+  sendData(0x2B);     // VDH
+  sendData(0x2B);     // VDL
+
+  sendCommand(0x06);  // booster soft start
+  sendData(0x17);
+  sendData(0x17);
+  sendData(0x17);
+
+  sendCommand(0x04);  // power on
+  readBusy();
+
+  sendCommand(0x00);  // panel setting: KW mode, LUT from registers
+  sendData(0xBF);
+
+  sendCommand(0x30);  // PLL: 100 Hz
+  sendData(0x3C);
+
+  sendCommand(0x61);  // resolution 400 x 300
+  sendData(0x01);
+  sendData(0x90);
+  sendData(0x01);
+  sendData(0x2C);
+
+  sendCommand(0x82);  // VCOM DC
+  sendData(0x12);
+
+  sendCommand(0x50);  // VCOM and data interval
+  sendData(0xF7);
+
+  awake_ = true;
+}
+
+// --- public API ---------------------------------------------------------
+
+void EPD4in2::init() {
+  readBusy();
+  if (!awake_) wake();
+  setLut(false);
+  readBusy();
+}
+
+void EPD4in2::initPartial() {
+  readBusy();
+  if (!awake_) wake();
+  setLut(true);
+  partialCount_ = 0;
+}
+
+// Send one plane (0x10 = "old", 0x13 = "new"). `white` sends all white; otherwise
+// the frame, with flips applied.
+void EPD4in2::sendFrame(uint8_t cmd, bool white) {
+  sendCommand(cmd);
+  spi_.beginTransaction(SPISettings(spiSpeedHz, MSBFIRST, SPI_MODE0));
+  digitalWrite(dc_, HIGH);
+  digitalWrite(cs_, LOW);
+  if (white) {
+    uint8_t row[ROW_BYTES];
+    memset(row, 0xFF, sizeof row);
+    for (uint16_t y = 0; y < HEIGHT; y++) spi_.writeBytes(row, ROW_BYTES);
+  } else if (!flipX && !flipY) {
+    spi_.writeBytes(frame_, FRAME_BYTES);
+  } else {
+    uint8_t row[ROW_BYTES];
+    for (uint16_t y = 0; y < HEIGHT; y++) {
+      const uint8_t *src = frame_ + (size_t)(flipY ? HEIGHT - 1 - y : y) * ROW_BYTES;
+      if (flipX) for (size_t i = 0; i < ROW_BYTES; i++) row[i] = rev8(src[ROW_BYTES - 1 - i]);
+      else memcpy(row, src, ROW_BYTES);
+      spi_.writeBytes(row, ROW_BYTES);
+    }
+  }
+  digitalWrite(cs_, HIGH);
+  spi_.endTransaction();
+}
+
+void EPD4in2::display() {
+  if (!frame_) return;
+  if (!awake_) init();
+  uint32_t t0 = millis();
+  readBusy();  // the previous refresh must be finished before new data is accepted
+  uint32_t t1 = millis();
+  sendCommand(0x92);        // leave partial-window mode: whole screen
+  sendFrame(0x10, true);    // "old" image: all white, whatever is on the panel
+  sendFrame(0x13, false);   // "new" image
+  uint32_t t2 = millis();
+  sendCommand(0x12);        // refresh
+  delay(1);                 // BUSY goes low shortly after the command
+  if (partial_) partialCount_++;
+  else readBusy();          // the slow full refresh flashes for a couple of seconds: wait
+  if (timing) {
+    uint32_t t3 = millis();
+    Serial.printf("epd %s: wait %lums  spi %lums  refresh %lums  total %lums\n", partial_ ? "fast" : "full",
+                  (unsigned long)(t1 - t0), (unsigned long)(t2 - t1), (unsigned long)(t3 - t2),
+                  (unsigned long)(t3 - t0));
+  }
+}
+
+void EPD4in2::clear() {
+  if (!frame_) return;
+  memset(frame_, 0xFF, FRAME_BYTES);
+  display();
+}
+
+void EPD4in2::sleep() {
+  readBusy();
+  sendCommand(0x02);  // power off
+  readBusy();
+  sendCommand(0x07);  // deep sleep
+  sendData(0xA5);
+  delay(2000);
+  awake_ = false;
+  partial_ = false;
+}
