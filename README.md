@@ -69,6 +69,8 @@ Rough order of work:
 
 ## Keys
 
+Full list by screen: [docs/KEYBOARD_SHORTCUTS.md](docs/KEYBOARD_SHORTCUTS.md).
+
 Same as the Pi version. Typing, Enter (ends a line and saves), Backspace;
 **arrow keys** move the cursor a line (Up/Down) or a character (Left/Right, wrapping
 to the neighbouring line) and the page follows it, **Shift+arrow** moves a whole page; **Ctrl+A** / **Ctrl+L** start / end of the line, **Ctrl+Shift+Up/Down** jump to the next line after a blank line; **Ctrl+B/I/U** bold, italic, underline;
