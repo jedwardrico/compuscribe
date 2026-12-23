@@ -5,6 +5,7 @@
 // Keys, as on the Pi:
 //   typing        text; Enter ends a line (and saves); Backspace deletes
 //   Arrow keys    move the cursor a line / character (Shift+arrow = a page); typing, Backspace and Enter edit at the cursor
+//                 Ctrl+Left/Right = a word, Ctrl+Up/Down = a paragraph
 //   Ctrl+B/I/U    bold / italic / underline
 //   Ctrl+S        save (asks for a name the first time)
 //   Ctrl+R        rename / save as        Ctrl+O  open a saved file

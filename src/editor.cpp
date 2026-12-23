@@ -278,8 +278,11 @@ Redraw Editor::newDocument() {
 }
 
 Redraw Editor::editKey(const KeyEvent &e) {
-  if (e.mods & MOD_CTRL) return ctrlKey(e);
   if (e.mods & (MOD_ALT | MOD_GUI)) return Redraw::None;
+  if ((e.mods & MOD_CTRL) && (e.type == KeyType::Up || e.type == KeyType::Down || e.type == KeyType::Left ||
+                              e.type == KeyType::Right))
+    return moveCursor(e);
+  if (e.mods & MOD_CTRL) return ctrlKey(e);
   if (e.type == KeyType::Char || e.type == KeyType::Tab || e.type == KeyType::Backspace || e.type == KeyType::Enter)
     noteTyping();
   if (navRow_ >= 0) {  // editing inside the text
@@ -331,12 +334,61 @@ Redraw Editor::moveCursor(const KeyEvent &e) {
   int n = (int)lines.size();
   if (n == 0) return Redraw::None;
   bool page = (e.mods & MOD_SHIFT) != 0;
+  bool ctrl = (e.mods & MOD_CTRL) != 0;
   int pos = navRow_ < 0 ? n : navRow_;
   int col = navRow_ < 0 ? 0 : navCol_;
   int len = pos < n ? (int)textfmt::visLen(lines[pos]) : 0;
   int newPos = pos, newCol = col;
   bool vertical = false;
-  if (page) {
+  if (ctrl) {
+    if (e.type == KeyType::Left || e.type == KeyType::Right) {
+      // by word, on the text without style markers
+      std::string t = pos < n ? textfmt::stripMarkers(lines[pos]) : "";
+      if (e.type == KeyType::Left) {
+        if (col == 0) {
+          if (pos > 0) { newPos = pos - 1; newCol = (int)textfmt::visLen(lines[newPos]); }
+        } else {
+          int c = col;
+          while (c > 0 && t[c - 1] == ' ') c--;
+          while (c > 0 && t[c - 1] != ' ') c--;
+          newCol = c;
+        }
+      } else if (pos < n) {
+        int c = col;
+        if (c >= len) { newPos = pos + 1; newCol = 0; }
+        else {
+          while (c < len && t[c] != ' ') c++;
+          while (c < len && t[c] == ' ') c++;
+          newCol = c;
+        }
+      }
+      navDesired_ = newCol;
+    } else {
+      // by paragraph: to its first line; a paragraph ends at a blank line, or where the
+      // next line's first word would have fitted (so the line was ended with Enter)
+      auto startsPara = [&](int r) {
+        if (r <= 0) return true;
+        const std::string a = textfmt::stripMarkers(lines[r - 1]);
+        if (a.empty() || lines[r].empty()) return true;
+        std::string b = textfmt::stripMarkers(lines[r]);
+        size_t w = b.find(' ');
+        if (w == std::string::npos) w = b.size();
+        return a.size() + 1 + w <= TextBuffer::COLS;
+      };
+      vertical = true;
+      if (e.type == KeyType::Up) {
+        newPos = pos - 1;
+        if (pos < n && col > 0 && startsPara(pos)) newPos = pos;
+        else while (newPos > 0 && !startsPara(newPos)) newPos--;
+        if (pos == n && n > 0 && newPos == pos - 1 && newPos < 0) newPos = 0;
+      } else {
+        newPos = pos + 1;
+        while (newPos < n && !startsPara(newPos)) newPos++;
+      }
+      newCol = 0;
+      navDesired_ = 0;
+    }
+  } else if (page) {
     int step = TextBuffer::LINES_ON_SCREEN;
     bool back = e.type == KeyType::Up || e.type == KeyType::Left;
     newPos = back ? pos - step : pos + step;
@@ -361,7 +413,7 @@ Redraw Editor::moveCursor(const KeyEvent &e) {
   }
   if (newPos < 0) newPos = 0;
   if (newPos > n) newPos = n;
-  if (vertical) newCol = navDesired_;
+  if (vertical && !ctrl) newCol = navDesired_;
   if (newPos == pos && (newPos == n || newCol == col)) return Redraw::None;
   if (newPos >= n) {
     resetNav();

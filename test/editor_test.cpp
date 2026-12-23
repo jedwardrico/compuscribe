@@ -181,6 +181,38 @@ int main() {
   CHECK(fits && ed.navRow() >= 1 && ed.text().lines()[0].substr(0, 7) == "liwxyz ");
   for (int i = 0; i < 75; i++) press(ed, KeyType::Backspace);
   CHECK(ed.text().lines()[0].substr(0, 2) == "li" && ed.navRow() == 0 && ed.navCol() == 2);
+  // Ctrl+Left/Right move by word, Ctrl+Up/Down by paragraph
+  {
+    std::filesystem::remove_all(root + "_nav");
+    HostStorage nfs(root + "_nav");
+    DocStore nd(nfs);
+    Editor ne(nd, [] { return nowMs; });
+    ne.begin();
+    typeStr(ne, "one two  three"); press(ne, KeyType::Enter);
+    typeStr(ne, "second para"); press(ne, KeyType::Enter);
+    press(ne, KeyType::Enter);
+    typeStr(ne, "third"); press(ne, KeyType::Enter);
+    press(ne, KeyType::Up);  // row 3 ("third"), col 0
+    press(ne, KeyType::Left);  // end of the blank line (row 2)
+    CHECK(ne.navRow() == 2);
+    press(ne, KeyType::Up); press(ne, KeyType::Up);
+    CHECK(ne.navRow() == 0 && ne.navCol() == 0);
+    press(ne, KeyType::Right, MOD_CTRL); CHECK(ne.navCol() == 4);
+    press(ne, KeyType::Right, MOD_CTRL); CHECK(ne.navCol() == 9);
+    press(ne, KeyType::Right, MOD_CTRL); CHECK(ne.navCol() == 14);
+    press(ne, KeyType::Right, MOD_CTRL); CHECK(ne.navRow() == 1 && ne.navCol() == 0);
+    press(ne, KeyType::Left, MOD_CTRL); CHECK(ne.navRow() == 0 && ne.navCol() == 14);
+    press(ne, KeyType::Left, MOD_CTRL); CHECK(ne.navCol() == 9);
+    press(ne, KeyType::Left, MOD_CTRL); CHECK(ne.navCol() == 4);
+    press(ne, KeyType::Down, MOD_CTRL); CHECK(ne.navRow() == 1 && ne.navCol() == 0);
+    press(ne, KeyType::Down, MOD_CTRL); CHECK(ne.navRow() == 2);
+    press(ne, KeyType::Down, MOD_CTRL); CHECK(ne.navRow() == 3);
+    press(ne, KeyType::Down, MOD_CTRL); CHECK(ne.navRow() == -1);
+    press(ne, KeyType::Up, MOD_CTRL); CHECK(ne.navRow() == 3);
+    press(ne, KeyType::Up, MOD_CTRL); CHECK(ne.navRow() == 2);
+    press(ne, KeyType::Up, MOD_CTRL); CHECK(ne.navRow() == 1);
+  }
+
   press(ed, KeyType::Down, MOD_SHIFT); press(ed, KeyType::Down, MOD_SHIFT); press(ed, KeyType::Down, MOD_SHIFT);
   CHECK(ed.navRow() == -1);
   press(ed, KeyType::Down, MOD_SHIFT);
