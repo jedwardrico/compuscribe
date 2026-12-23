@@ -297,7 +297,6 @@ Redraw Editor::editKey(const KeyEvent &e) {
     if (edited) {
       navDesired_ = navCol_;
       scroll_ = (int)(text_.lines().size() - navRow_ + TextBuffer::LINES_ON_SCREEN - 1) / TextBuffer::LINES_ON_SCREEN;
-      if (e.type == KeyType::Enter) saveCurrent();
       return Redraw::Display;
     }
   }
