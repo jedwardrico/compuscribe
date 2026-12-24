@@ -38,13 +38,13 @@ static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
   hline(f, MARGIN_X, SCREEN_W - MARGIN_X, PANEL_Y + 1, 1);
 
   // stats row: session time left, words centre, characters right
-  int statY = PANEL_Y + 4;
+  int statY = PANEL_Y + 6;
   drawText(f, F_SMALL, MARGIN_X, statY, "Session " + ed.sessionTime().substr(0, 5), STATUS_BOLD);
   drawCentered(f, F_SMALL, SCREEN_W / 2.0f, statY, "Words: " + thousands(ed.text().wordCount()), STATUS_BOLD);
   drawRightAligned(f, F_SMALL, SCREEN_W - MARGIN_X, statY, "Chars: " + thousands(ed.text().charCount()), STATUS_BOLD);
 
   // bottom row: page left, file name centred, battery right
-  int rowY = statY + F_SMALL.h;
+  int rowY = statY + F_SMALL.h + 4;
   std::string pg = "Pg " + std::to_string(ed.currentPage()) + "/" + std::to_string(ed.totalPages());
   std::string label = batteryLabel(bat);
   drawText(f, F_SMALL, MARGIN_X, rowY, pg, STATUS_BOLD);
@@ -71,7 +71,7 @@ static std::string shortDuration(uint32_t secs) {
 
 static void drawBrowser(uint8_t *f, const Editor &ed) {
   const int visible = Editor::BROWSE_ROWS;
-  drawCentered(f, F_SMALL, SCREEN_W / 2.0f, TEXT_TOP, "Up/Dn  Enter open  Del delete  ^N new  Esc");
+  drawCentered(f, F_SMALL, SCREEN_W / 2.0f, TEXT_TOP, "Enter open  Del delete  ^N new");
   const auto &items = ed.browseItems();
   if (items.empty()) {
     drawText(f, F_TEXT, MARGIN_X, LINE_H * 2, "(no saved files)");
