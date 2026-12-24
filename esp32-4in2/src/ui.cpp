@@ -78,7 +78,7 @@ static std::string shortDuration(uint32_t secs) {
 
 static void drawBrowser(uint8_t *f, const Editor &ed) {
   const int visible = Editor::BROWSE_ROWS;
-  drawCentered(f, F_SMALL, SCREEN_W / 2.0f, TEXT_TOP, "Enter open  Del delete  Ctrl + N new");
+  drawCentered(f, F_SMALL, SCREEN_W / 2.0f, TEXT_TOP, "Enter: open  Del: delete  Ctrl + N: new");
   const auto &items = ed.browseItems();
   if (items.empty()) {
     drawText(f, F_TEXT, MARGIN_X, LINE_H * 2, "(no saved files)");
