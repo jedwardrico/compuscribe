@@ -42,7 +42,7 @@ MOSI (DIN) = GPIO35, 3.3 V and GND. The panel must be in 4-wire SPI mode.
 - The status panel is two rows in the small font: session time, words and characters;
   then `Pg 1/1` bottom left, the file name centred, and the battery bottom right. There
   is no page progress bar.
-- The file list shows name, words and writing time (no date).
+- The file list shows name (cut at 13 characters), date, words and writing time.
 - The Christmas splash is scaled to fit. The USB-drive message wraps onto two lines.
 - A slow full refresh now happens every 150 fast updates (`FULL_REFRESH_AFTER` in
   `src/app_typing.cpp`), not every 60. The fast waveform is one-sided, so a periodic

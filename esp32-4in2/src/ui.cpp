@@ -71,11 +71,11 @@ static std::string shortDuration(uint32_t secs) {
 
 static void drawBrowser(uint8_t *f, const Editor &ed) {
   const int visible = Editor::BROWSE_ROWS;
-  drawCentered(f, F_SMALL, SCREEN_W / 2.0f, TEXT_TOP, "Enter open  Del delete  ^N new");
+  drawCentered(f, F_SMALL, SCREEN_W / 2.0f, TEXT_TOP, "Enter open  Del delete  Ctrl + N new");
   const auto &items = ed.browseItems();
   if (items.empty()) {
     drawText(f, F_TEXT, MARGIN_X, LINE_H * 2, "(no saved files)");
-    drawText(f, F_TEXT, MARGIN_X, LINE_H * 3, "Ctrl+N: new file");
+    drawText(f, F_TEXT, MARGIN_X, LINE_H * 3, "Ctrl + N: new file");
     return;
   }
   int idx = ed.browseIndex();
@@ -87,11 +87,16 @@ static void drawBrowser(uint8_t *f, const Editor &ed) {
     if (i == idx && ed.browseConfirmDelete()) {
       drawText(f, F_TEXT, MARGIN_X, y, marker + " " + it.name.substr(0, 12) + " delete? (y/n)");
     } else {
-      // name on the left (cut to leave room), words and writing time on the right
-      std::string name = it.name.size() > 18 ? it.name.substr(0, 17) + "~" : it.name;
+      // name on the left, then fixed right-aligned columns: date, words, writing time
+      // (a file with no real date leaves that column blank). Long names are cut to fit.
+      std::string name = it.name.size() > 13 ? it.name.substr(0, 12) + "~" : it.name;
       drawText(f, F_TEXT, MARGIN_X, y, marker + " " + name);
-      std::string w = thousands(it.words) + "w";
-      drawRightAligned(f, F_SMALL, SCREEN_W - MARGIN_X, y + 2, w + "  " + shortDuration(it.totalSecs));
+      int right = SCREEN_W - MARGIN_X;
+      drawRightAligned(f, F_SMALL, right, y + 2, shortDuration(it.totalSecs));
+      right -= textWidth(F_SMALL, 6 + 1);
+      drawRightAligned(f, F_SMALL, right, y + 2, thousands(it.words) + "w");
+      right -= textWidth(F_SMALL, 7 + 1);
+      drawRightAligned(f, F_SMALL, right, y + 2, it.date);
     }
   }
   if ((int)items.size() > visible) {
