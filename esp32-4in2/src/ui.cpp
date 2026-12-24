@@ -100,8 +100,8 @@ static void drawBrowser(uint8_t *f, const Editor &ed) {
       std::string name = it.name.size() > 17 ? it.name.substr(0, 16) + "~" : it.name;
       drawText(f, F_TEXT, MARGIN_X, y, marker + " " + name);
       int right = SCREEN_W - MARGIN_X;
-      drawRightAligned(f, F_SMALL, right, y + 2, thousands(it.words) + "w");
-      right -= textWidth(F_SMALL, 7 + 2);
+      drawRightAligned(f, F_SMALL, right, y + 2, thousands(it.words));
+      right -= textWidth(F_SMALL, 6 + 2);
       drawRightAligned(f, F_SMALL, right, y + 2, it.date);
     }
   }
