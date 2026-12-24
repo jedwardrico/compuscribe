@@ -18,7 +18,7 @@
 class TextBuffer {
  public:
   static constexpr size_t COLS = 34;          // visible characters per line
-  static constexpr int LINES_ON_SCREEN = 11;  // finished lines shown above the input
+  static constexpr int LINES_ON_SCREEN = 10;  // finished lines shown above the input
 
   // Return true if the finished lines changed (a line was pushed), which means
   // the whole text area needs a redraw, not just the input line.

@@ -29,21 +29,42 @@ std::string batteryLabel(const BatteryInfo &bat) {
   return (bat.percent <= LOW_BATTERY_WARN ? "LOW " : "Bat ") + std::to_string(bat.percent) + "%";
 }
 
-// One status row: "Pg 2/5  1,234 words  1h05m  <file name>        Bat 87%".
-// The file name takes whatever width is left, cut with a "~".
+// The status panel, three rows like the Pi version:
+//   Pg 2 -------[==]------- of 5
+//   ------------------------------------
+//   Session 01:02    Words: 1,234    Chars: 5,678
+//   <file name>                          Bat 87%
 static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
   fillRect(f, 0, PANEL_Y, SCREEN_W - 1, SCREEN_H - 1, false);
-  hline(f, 10, SCREEN_W - 10, PANEL_Y + 1, 1);
-  int y = PANEL_Y + 8;
-  std::string left = "Pg " + std::to_string(ed.currentPage()) + "/" + std::to_string(ed.totalPages()) + "  " +
-                     thousands(ed.text().wordCount()) + " words  " + ed.sessionTime().substr(0, 5);  // HH:MM
-  std::string right = batteryLabel(bat);
-  drawText(f, F_SMALL, 10, y, left, STATUS_BOLD);
-  if (!right.empty()) drawRightAligned(f, F_SMALL, SCREEN_W - 10, y, right, STATUS_BOLD);
-  int free = (SCREEN_W - 20 - textWidth(F_SMALL, left.size() + 2 + right.size() + 2)) / F_SMALL.w;
+  int page = ed.currentPage(), pages = ed.totalPages();
+
+  // page progress bar
+  int rowY = PANEL_Y + 1;
+  drawText(f, F_SMALL, MARGIN_X, rowY, "Pg " + std::to_string(page), STATUS_BOLD);
+  drawRightAligned(f, F_SMALL, SCREEN_W - MARGIN_X, rowY, "of " + std::to_string(pages), STATUS_BOLD);
+  int x0 = 70, x1 = SCREEN_W - 70, mid = rowY + 7, markerW = 24;
+  hline(f, x0, x1, mid);
+  double frac = pages > 1 ? (page - 1.0) / (pages - 1) : 0;
+  int mx = (int)(x0 + (x1 - x0 - markerW) * frac);
+  fillRect(f, mx, mid - 2, mx + markerW, mid + 2, true);
+
+  // divider between the page bar and the stats
+  hline(f, MARGIN_X, SCREEN_W - MARGIN_X, PANEL_Y + 19, 1);
+
+  // stats row: session time left, words centre, characters right
+  int statY = PANEL_Y + 23;
+  drawText(f, F_SMALL, MARGIN_X, statY, "Session " + ed.sessionTime().substr(0, 5), STATUS_BOLD);
+  drawCentered(f, F_SMALL, SCREEN_W / 2.0f, statY, "Words: " + thousands(ed.text().wordCount()), STATUS_BOLD);
+  drawRightAligned(f, F_SMALL, SCREEN_W - MARGIN_X, statY, "Chars: " + thousands(ed.text().charCount()), STATUS_BOLD);
+
+  // file name left, battery right
+  int nameY = PANEL_Y + 40;
+  std::string label = batteryLabel(bat);
+  int free = (SCREEN_W - 2 * MARGIN_X - textWidth(F_SMALL, label.size() + 2)) / F_SMALL.w;
   std::string name = ed.docName().empty() ? "untitled" : ed.docName();
   if ((int)name.size() > free) name = free > 1 ? name.substr(0, free - 1) + "~" : "";
-  if (!name.empty()) drawText(f, F_SMALL, 10 + textWidth(F_SMALL, left.size() + 2), y, name, STATUS_BOLD);
+  if (!name.empty()) drawText(f, F_SMALL, MARGIN_X, nameY, name, STATUS_BOLD);
+  if (!label.empty()) drawRightAligned(f, F_SMALL, SCREEN_W - MARGIN_X, nameY, label, STATUS_BOLD);
 }
 
 // Writing time for the file list: "12h34m", or "34m" under an hour.
