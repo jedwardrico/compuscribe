@@ -33,7 +33,11 @@ std::string batteryLabel(const BatteryInfo &bat) {
 // The status panel, two rows:
 //   Session 01:02        Words: 1,234        Chars: 5,678
 //   Pg 2/5                 file name                Bat 87%
-static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
+static std::string shortDuration(uint32_t secs);
+
+// `browseSecs` >= 0 (file browser only): show the highlighted file's total writing
+// time in place of the character count.
+static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat, int64_t browseSecs = -1) {
   fillRect(f, 0, PANEL_Y, SCREEN_W - 1, SCREEN_H - 1, false);
   hline(f, MARGIN_X, SCREEN_W - MARGIN_X, PANEL_Y + 1, 1);
 
@@ -41,7 +45,10 @@ static void drawStatus(uint8_t *f, const Editor &ed, const BatteryInfo &bat) {
   int statY = PANEL_Y + 6;
   drawText(f, F_SMALL, MARGIN_X, statY, "Session " + ed.sessionTime().substr(0, 5), STATUS_BOLD);
   drawCentered(f, F_SMALL, SCREEN_W / 2.0f, statY, "Words: " + thousands(ed.text().wordCount()), STATUS_BOLD);
-  drawRightAligned(f, F_SMALL, SCREEN_W - MARGIN_X, statY, "Chars: " + thousands(ed.text().charCount()), STATUS_BOLD);
+  drawRightAligned(f, F_SMALL, SCREEN_W - MARGIN_X, statY,
+                   browseSecs >= 0 ? "Total: " + shortDuration((uint32_t)browseSecs)
+                                   : "Chars: " + thousands(ed.text().charCount()),
+                   STATUS_BOLD);
 
   // bottom row: page left, file name centred, battery right
   int rowY = statY + F_SMALL.h + 4;
@@ -87,15 +94,14 @@ static void drawBrowser(uint8_t *f, const Editor &ed) {
     if (i == idx && ed.browseConfirmDelete()) {
       drawText(f, F_TEXT, MARGIN_X, y, marker + " " + it.name.substr(0, 12) + " delete? (y/n)");
     } else {
-      // name on the left, then fixed right-aligned columns: date, words, writing time
-      // (a file with no real date leaves that column blank). Long names are cut to fit.
-      std::string name = it.name.size() > 13 ? it.name.substr(0, 12) + "~" : it.name;
+      // name on the left, then fixed right-aligned columns: date and words (a file with
+      // no real date leaves that column blank). Long names are cut to fit. The writing
+      // time is in the status panel, for the highlighted file.
+      std::string name = it.name.size() > 17 ? it.name.substr(0, 16) + "~" : it.name;
       drawText(f, F_TEXT, MARGIN_X, y, marker + " " + name);
       int right = SCREEN_W - MARGIN_X;
-      drawRightAligned(f, F_SMALL, right, y + 2, shortDuration(it.totalSecs));
-      right -= textWidth(F_SMALL, 6 + 1);
       drawRightAligned(f, F_SMALL, right, y + 2, thousands(it.words) + "w");
-      right -= textWidth(F_SMALL, 7 + 1);
+      right -= textWidth(F_SMALL, 7 + 2);
       drawRightAligned(f, F_SMALL, right, y + 2, it.date);
     }
   }
@@ -151,7 +157,12 @@ void renderDisplay(uint8_t *f, Editor &ed, const BatteryInfo &bat) {
     }
   }
   if (showsInputLine(ed)) drawInputLine(f, ed);
-  drawStatus(f, ed, bat);
+  int64_t browseSecs = -1;
+  if (ed.mode() == Mode::Browse) {
+    const auto &items = ed.browseItems();
+    browseSecs = items.empty() ? 0 : items[ed.browseIndex()].totalSecs;
+  }
+  drawStatus(f, ed, bat, browseSecs);
 
   std::string msg = ed.takeConsole();
   if (!msg.empty()) {
