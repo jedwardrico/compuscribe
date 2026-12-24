@@ -2,7 +2,7 @@
 import math, os, sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'pi', 'src'))
 import textfmt
-COLS = 34; LINES_ON_SCREEN = 10
+COLS = 34; LINES_ON_SCREEN = 11
 lines = []; inp = ""; cur = 0
 def ins(c):
     global inp, cur

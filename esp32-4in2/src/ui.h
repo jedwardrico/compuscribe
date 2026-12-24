@@ -1,6 +1,6 @@
 // Draws the Editor's state into a frame, laid out for the 400x300 panel: 10 text
-// lines, the input line, then the status panel (page bar, session time, word and
-// character counts, file name, battery). Pure drawing: no Arduino calls.
+// lines, the input line, then the status panel (session time, word and
+// character counts, page, file name, battery). Pure drawing: no Arduino calls.
 #pragma once
 
 #include <stdint.h>
@@ -19,7 +19,7 @@ constexpr int MARGIN_X = 10;
 constexpr int LINE_H = 22;
 constexpr int TEXT_TOP = 1;
 constexpr int INPUT_Y = TEXT_TOP + TextBuffer::LINES_ON_SCREEN * LINE_H;  // top of the input line
-constexpr int PANEL_Y = INPUT_Y + 22;                                      // top of the status panel
+constexpr int PANEL_Y = INPUT_Y + 20;                                      // top of the status panel
 
 // Redraw the whole screen (clears the frame first). Also draws and clears the
 // editor's one-shot console message.

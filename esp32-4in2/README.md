@@ -38,9 +38,10 @@ MOSI (DIN) = GPIO35, 3.3 V and GND. The panel must be in 4-wire SPI mode.
   first, so the next frame can be drawn while the panel updates.
 - Screen size is 400x300 (`gfx.h`). Fonts are Courier Prime at 14, 18 and 22 px
   (`tools/gen_font.py`).
-- **10 text lines of 34 columns** (was 14 of 52), then the input line.
-- The status panel has the same content as the 5.76" one (page bar, session time,
-  words, characters, file name, battery), in three compact rows in the small font.
+- **11 text lines of 34 columns** (was 14 of 52), then the input line.
+- The status panel is two rows in the small font: session time, words and characters;
+  then `Pg 1/1` bottom left, the file name centred, and the battery bottom right. There
+  is no page progress bar.
 - The file list shows name, words and writing time (no date).
 - The Christmas splash is scaled to fit. The USB-drive message wraps onto two lines.
 - A slow full refresh now happens every 150 fast updates (`FULL_REFRESH_AFTER` in
